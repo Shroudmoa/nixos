@@ -266,6 +266,7 @@ in
     dbeaver-bin
      redis
      lazysql
+     tor-browser
      # proton-cli
   ];
 

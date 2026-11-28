@@ -11,7 +11,7 @@ show_hidden = true
 
 [[plugin.prepend_previewers]]
 url = "*.md"
-run = 'piper -- CLICOLOR_FORCE=1 /usr/bin/glow -w=$w -s=dark "$1"'
+run = 'piper -- CLICOLOR_FORCE=1 /etc/profiles/per-user/moa/bin/glow -w=$w -s=dark "$1"'
 
 [[plugin.prepend_previewers]]
 mime = "video/*"
