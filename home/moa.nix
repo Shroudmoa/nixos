@@ -1,12 +1,7 @@
-# Home-manager module for user `moa`.
-#
-# Everything under ./files mirrors the real ~/.config tree that was migrated
-# from the Fedora machine, and is linked into place via `xdg.configFile`.
-# The exception is `files/spicetify`: those sources are baked into a patched
-# Spotify derivation by `programs.spicetify` below, because Spicetify cannot
-# write into the read-only Nix store at runtime.
+# Everything under ./files mirrors the real ~/.config 
 # The `niri-dms` and `dms-seed` directories are handled separately (see the
 # activation script) because DMS rewrites those files at runtime.
+
 { config, pkgs, lib, ... }:
 let
   # Recursively collect every regular file under `dir` and return an attrset of
@@ -65,8 +60,6 @@ in
 
   # Link the migrated ~/.config tree.
   # `programs.onlyoffice` generates this file from `settings` below, so skip
-  # the copied one to avoid a conflicting definition. Spicetify files are also
-  # skipped: they are baked into the patched Spotify package below.
   xdg.configFile = lib.mapAttrs (_: source: { inherit source; }) (
     lib.filterAttrs
       (name: _:
@@ -76,7 +69,7 @@ in
   );
 
   # DMS generates ~/.config/niri/dms/*.kdl and rewrites ~/.config/dms/*.json at
-  # runtime, so we must not symlink them from the store (that would be
+  # runtime, so we must NOT symlink them from the store (that would be
   # read-only). Instead seed them on first activation: existing files are left
   # untouched, so the real (already-configured) files win on this machine and
   # fresh machines get a working starting point that DMS can then rewrite.
@@ -267,6 +260,9 @@ in
      redis
      lazysql
      tor-browser
+     tor
+     wireguard-tools
+     obs-studio
      # proton-cli
   ];
 
