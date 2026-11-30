@@ -55,6 +55,12 @@
     LC_TELEPHONE = "de_DE.UTF-8";
     LC_TIME = "de_DE.UTF-8";
   };
+  #virt
+  virtualisation.libvirtd.enable = true;
+  virtualisation.docker.enable = true;
+
+  programs.virt-manager.enable = true;
+
 
   # Enable the X11 windowing system.
   services.xserver.enable = true;
@@ -99,7 +105,7 @@
   users.users.moa = {
     isNormalUser = true;
     description = "moa";
-    extraGroups = [ "networkmanager" "wheel" ];
+    extraGroups = [ "networkmanager" "wheel" "libvirtd" "docker"];
     packages = with pkgs; [
       thunderbird
     ];

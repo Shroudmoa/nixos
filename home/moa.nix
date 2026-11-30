@@ -263,6 +263,8 @@ in
      tor
      wireguard-tools
      obs-studio
+     # auto-editor
+     kdePackages.kdenlive
      # proton-cli
   ];
 
