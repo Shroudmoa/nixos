@@ -265,6 +265,10 @@ in
      obs-studio
      # auto-editor
      kdePackages.kdenlive
+     gh-dash
+     presenterm
+     cargo-dist
+
      # proton-cli
   ];
 

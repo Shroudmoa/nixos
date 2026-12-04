@@ -28,6 +28,11 @@ alias la='eza -a --icons --group-directories-first'
 alias lt='eza --tree --level=2 --icons'
 alias llt='eza -lah --tree --level=2 --icons'
 ############################################lazy stuff
+alias ghl='gh repo list --limit 100'
+alias ghnew='gh repo create'
+alias ghdel='gh repo delete'
+
+
 alias gs='git status -sb'
 alias gd='git diff --stat'
 alias gl='git log --oneline --graph -15'
