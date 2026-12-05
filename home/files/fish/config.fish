@@ -12,12 +12,15 @@ alias g='glow'
 alias wire='sudo env DISPLAY=$DISPLAY QT_QPA_PLATFORM=xcb QT_QPA_PLATFORMTHEME=qt6ct QT_STYLE_OVERRIDE=kvantum wireshark'
 alias h='cd ~/shroud'
 alias n='cd ~/myNixOS'
+alias a='cd ~/awesome'
+
 
 alias ni='sudo nixos-rebuild switch --flake ~/myNixOS#myMachine'
 alias re='systemctl --user restart dms 2>/dev/null || pkill -f dms'
 alias gc='sudo nix-collect-garbage -d && nix-collect-garbage -d'
 
 alias max="sshm" 
+alias m="mirador" #https://github.com/jchultarsky/mirador.git
 alias d="clear && ls"
 
 

@@ -1,11 +1,24 @@
-# nixos
+# bloated and slow nixos config (dont use!! + viruses as desert baked in btw)
 
-Personal NixOS flake (flake-parts + import-tree + home-manager).
+check the pkgs first and delete the ones that u dont want + eather change the username (moa) to ur username in the dotfiles or just make a moa user + password to check the setup out and then change  "moa" to ur username. 
 
-This branch (`niri`) is set up so that **all of the real dotfiles from the Fedora
-machine are managed declaratively** and can be used both on NixOS and (standalone)
-on Fedora.
+## Usage
 
+```sh
+cd ~
+git clone https://github.com/Shroudmoa/nixos myNixOS
+sudo nixos-rebuild switch --flake ~/myNixOS#myMachine
+```
+
+Also checkout
+
+![nixava](https://img.shields.io/badge/GitHub-nixava-181717?style=for-the-badge&logo=github)
+
+https://github.com/Shroudmoa/nixava
+
+
+
+------------------------------------------------------------------------
 ## Layout
 
 ```
@@ -44,7 +57,17 @@ activation script seeds them once (only if missing) into `~/.config/niri/dms/`
 and `~/.config/dms/`. The includes in `niri/config.kdl` use
 `include optional=true "dms/..."` so niri still starts if DMS has not run yet.
 
-### DankMaterialShell (DMS)
+## Notes / gotchas ("SHUT UP NERD" -Newton)
+
+- **DuckMaterialShell (`dms`)** is installed from the `dank-material-shell` flake
+  input (built from source), and started via its systemd user service
+  (`dms.service`, bound to `graphical-session.target`). The migrated `dms/*`
+  files are seeded once into `~/.config/dms/` so the settings GUI keeps working.
+- Some migrated files are normally rewritten by their app at runtime (e.g.
+  `mimeapps.list`, `gtk-3.0/bookmarks`, `qt5ct`/`qt6ct` configs). They are linked
+  read-only; if an app complains, delete that entry from `home/files/`.
+
+### DuckMaterialShell (DMS)
 
 DMS is not in nixpkgs, so the `dank-material-shell` flake input provides the
 `dms-shell` package and a home-manager module (imported in
@@ -74,47 +97,7 @@ derivation that replaces `pkgs.spotify` in the user profile.
 Do not run `spicetify apply` manually. Rebuild with `ni` and restart Spotify;
 the patched package contains the generated `config-xpui.ini`, theme, and app.
 
-## Usage
 
-### NixOS (the `myMachine` host)
 
-```sh
-sudo nixos-rebuild switch --flake ~/myNixOS#myMachine
-```
 
-### Fedora (standalone home-manager)
 
-The same dotfiles can be applied on Fedora without NixOS:
-
-```sh
-nix run github:nix-community/home-manager -- switch --flake ~/.config/nixos#moa@fedora
-```
-
-> First run will complain about existing files; pass `-b hm-backup` to back them
-> up instead of failing:
-> `nix run github:nix-community/home-manager -- switch -b hm-backup --flake ~/.config/nixos#moa@fedora`
-
-## Notes / gotchas
-
-- **Secrets were stripped** while migrating (they must not live in the world-readable
-  Nix store or in git): `aichat/config.yaml` (API key), `kdeconnect` private key +
-  trusted devices, `sunshine` state/credentials/portal token, the OpenWeatherMap key
-  in `conky/grumimosa/scripts/weather.sh`. Re-add those out-of-band (e.g. via
-  `sops-nix`, `agenix`, or `home.file` with a secret path).
-- **Skipped** (state/cache/app data, not config): browser profiles (`net.imput.helium`,
-  `mozilla`, `zen`, `thunderbird`), `opencode`, `Cursor`, `obs-studio`, `remmina`,
-  `teamviewer`, `tele`, `libreoffice`, `browsh`, `terminal-browser-*`, `dconf`,
-  `pulse`, `gh`, plus all `*-backup-*` directories.
-- **`~/.config/systemd/user` was dropped** from the migration: it contained derived
-  `.wants/` enablement symlinks (dereferenced into full unit copies) and units with
-  hardcoded Fedora paths (`/usr/bin/sunshine`, `/usr/libexec/...`, another user's
-  `/home/bluebyt`), and the `niri.service.wants/dms.service` copy conflicts with the
-  home-manager-managed `dms.service`. Systemd user units are managed by NixOS/
-  home-manager instead.
-- **DankMaterialShell (`dms`)** is installed from the `dank-material-shell` flake
-  input (built from source), and started via its systemd user service
-  (`dms.service`, bound to `graphical-session.target`). The migrated `dms/*`
-  files are seeded once into `~/.config/dms/` so the settings GUI keeps working.
-- Some migrated files are normally rewritten by their app at runtime (e.g.
-  `mimeapps.list`, `gtk-3.0/bookmarks`, `qt5ct`/`qt6ct` configs). They are linked
-  read-only; if an app complains, delete that entry from `home/files/`.

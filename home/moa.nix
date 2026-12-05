@@ -268,6 +268,8 @@ in
      gh-dash
      presenterm
      cargo-dist
+     cargo-auditable
+     go
 
      # proton-cli
   ];
