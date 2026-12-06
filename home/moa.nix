@@ -270,6 +270,8 @@ in
      cargo-dist
      cargo-auditable
      go
+     docker-compose
+     lazydocker
 
      # proton-cli
   ];
