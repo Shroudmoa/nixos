@@ -10,6 +10,13 @@ git clone https://github.com/Shroudmoa/nixos myNixOS
 sudo nixos-rebuild switch --flake ~/myNixOS#myMachine
 ```
 
+or when u have a toaster like me :
+
+```sh
+sudo nixos-rebuild switch --flake ~/myNixOS#myMachine --max-jobs 1 --cores 2
+`
+
+
 Also checkout
 
 ![nixava](https://img.shields.io/badge/GitHub-nixava-181717?style=for-the-badge&logo=github)
