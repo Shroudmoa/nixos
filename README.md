@@ -16,6 +16,26 @@ Also checkout
 
 https://github.com/Shroudmoa/nixava
 
+### Hardware configuration (important)
+
+`modules/hosts/my-machine/hardware.nix` holds the machine-specific bits (disk
+UUIDs, kernel modules, CPU microcode). It is a **flake-parts** module exposing
+`flake.nixosModules.myMachineHardware`, which `configuration.nix` imports.
+
+Do not paste `nixos-generate-config` output straight over it: that writes a
+plain NixOS module and breaks the flake wrapper (infinite recursion on
+`modulesPath`). Regenerate to a temp file and copy the body into the existing
+`flake.nixosModules.myMachineHardware = { ... }: { ... };` wrapper:
+
+```sh
+nixos-generate-config --show-hardware-config > /tmp/hardware.nix
+$EDITOR modules/hosts/my-machine/hardware.nix
+```
+
+The `fileSystems.*.device` UUIDs are specific to this machine — check them with
+`lsblk -f` after a reinstall or disk change. Keep this file tracked in git, a
+fresh clone needs it to build.
+
 
 
 ------------------------------------------------------------------------

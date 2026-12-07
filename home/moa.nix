@@ -272,6 +272,7 @@ in
      go
      docker-compose
      lazydocker
+     opencode
 
      # proton-cli
   ];

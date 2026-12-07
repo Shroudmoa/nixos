@@ -1,3 +1,4 @@
 /result
 /bin
 /result-*
+modules/hosts/my-machine/hardware.nix
