@@ -253,7 +253,7 @@ in
      ente-auth
      bitwarden-desktop
      #
-     cliamp
+     # cliamp
      postgresql
     sqlite
     dbeaver-bin
@@ -273,6 +273,7 @@ in
      docker-compose
      lazydocker
      opencode
+     qutebrowser
 
      # proton-cli
   ];

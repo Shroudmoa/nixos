@@ -86,18 +86,32 @@
   services.pulseaudio.enable = false;
   security.rtkit.enable = true;
   services.pipewire = {
-    enable = true;
-    alsa.enable = true;
-    alsa.support32Bit = true;
-    pulse.enable = true;
-    # If you want to use JACK applications, uncomment this
-    #jack.enable = true;
+  enable = true;
+  alsa.enable = true;
+  alsa.support32Bit = true;
+  pulse.enable = true;
 
-    # use the example session manager (no others are packaged yet so this is enabled by default,
-    # no need to redefine it in your config for now)
-    #media-session.enable = true;
+  wireplumber.extraConfig.bluetoothEnhancements = {
+    "monitor.bluez.properties" = {
+      "bluez5.enable-sbc-xq" = true;
+      "bluez5.enable-msbc" = true;
+      "bluez5.enable-hw-volume" = true;
+    };
   };
-
+};
+  # services.pipewire = {
+  #   enable = true;
+  #   alsa.enable = true;
+  #   alsa.support32Bit = true;
+  #   pulse.enable = true;
+  #   # If you want to use JACK applications, uncomment this
+  #   #jack.enable = true;
+  #
+  #   # use the example session manager (no others are packaged yet so this is enabled by default,
+  #   # no need to redefine it in your config for now)
+  #   #media-session.enable = true;
+  # };
+  #
   # Enable touchpad support (enabled default in most desktopManager).
   # services.xserver.libinput.enable = true;
 
@@ -112,7 +126,7 @@
   };
 
   # Install firefox.
-  programs.firefox.enable = true;
+  # programs.firefox.enable = true;
 
   # Use fish as an available login shell.
   programs.fish.enable = true;
@@ -159,6 +173,7 @@
 
   # List packages installed in system profile. To search, run:
   # $ nix search wget
+
   environment.systemPackages = with pkgs; [
     neovim # Do not forget to add an editor to edit configuration.nix! The Nano editor is also installed by default.
     wget
@@ -172,6 +187,30 @@
     fuzzel
     btop
     alacritty
+    # (stdenv.mkDerivation {
+    #   pname = "cliamp";
+    #   version = "1.57.0";
+    #
+    #   src = fetchurl {
+    #     url = "https://github.com/bjarneo/cliamp/releases/download/v1.57.0/cliamp-linux-amd64";
+    #     hash = "sha256-6QRdzhW6Ixu8n81aE4AFwCKkmAkMqNqtsqwYbHwzuQE=";
+    #   };
+    #
+    #   nativeBuildInputs = [
+    #     autoPatchelfHook
+    #   ];
+    #
+    #   buildInputs = [
+    #     alsa-lib
+    #     stdenv.cc.cc.lib
+    #   ];
+    #
+    #   dontUnpack = true;
+    #
+    #   installPhase = ''
+    #     install -Dm755 $src $out/bin/cliamp
+    #   '';
+    # })
     (appimage-run.override {
       extraPkgs = pkgs: [ 
         pkgs.libgpg-error 
