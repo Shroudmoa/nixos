@@ -253,7 +253,6 @@ in
      ente-auth
      bitwarden-desktop
      #
-     cliamp
      postgresql
     sqlite
     dbeaver-bin

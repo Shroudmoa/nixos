@@ -113,6 +113,7 @@
 
   # Install firefox.
   programs.firefox.enable = true;
+  services.ollama.enable = true;
 
   # Use fish as an available login shell.
   programs.fish.enable = true;
