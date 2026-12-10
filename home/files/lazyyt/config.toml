@@ -1,0 +1,4 @@
+download_dir = "/run/media/moa/Storage"
+concurrent_downloads = 2
+file_template = "%(channel,uploader)s/%(title)s.%(ext)s"
+ytdlp_args = []

@@ -274,6 +274,10 @@ in
      lazydocker
      opencode
      qutebrowser
+     strongswan
+     dig
+     ffmpeg
+     tea
 
      # proton-cli
   ];

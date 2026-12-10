@@ -65,6 +65,11 @@
   # Enable the X11 windowing system.
   services.xserver.enable = true;
   services.teamviewer.enable = true;
+  services.logind.settings.Login = {
+  HandleLidSwitch = "suspend";
+  HandleLidSwitchExternalPower = "suspend";
+  HandleLidSwitchDocked = "ignore";
+};
 
   # Enable the GNOME Desktop Environment.
   services.displayManager.gdm.enable = true;
@@ -255,6 +260,9 @@
   # networking.firewall.allowedUDPPorts = [ ... ];
   # Or disable the firewall altogether.
    networking.firewall.enable = false;
+   services.strongswan = {
+    enable = true;
+  };
 
   # This value determines the NixOS release from which the default
   # settings for stateful data, like file locations and database versions
