@@ -142,6 +142,11 @@ in
     experimentalFeatures = true;
     alwaysEnableDevTools = false;
   };
+  programs.zen-browser = {
+    enable = true;
+    setAsDefaultBrowser = true;
+  };
+
 
   home.packages = with pkgs; [
     # shell & terminal
@@ -281,6 +286,7 @@ in
 
      # proton-cli
   ];
+
 
   programs.home-manager.enable = true;
 }
