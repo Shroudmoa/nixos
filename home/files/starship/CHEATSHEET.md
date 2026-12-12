@@ -37,13 +37,15 @@ Reload fish after editing: `source ~/.config/fish/config.fish` or open a new she
 
 | file | theme |
 | --- | --- |
-| `jack.toml` | Rose Pine pills (default) |
-| `starship.toml` | blocky black/red/green bar |
+| `onyx.toml` | super minimal Catppuccin Mocha, no clock (default) |
+| `mist.toml` | minimal Catppuccin Mocha pills, no clock |
+| `jack.toml` | Rose Pine pills |
 | `blue.toml` | Catppuccin Mocha box |
 | `jetpack.toml` | Jetpack preset |
+| `starship.toml` | blocky black/red/green bar |
 
 ```fish
-starship-theme jack        # switch in the current session
+starship-theme onyx        # switch in the current session
 echo $STARSHIP_CONFIG      # confirm what is loaded
 ```
 

@@ -1,7 +1,7 @@
 # starship config
 
-My personal [Starship](https://starship.rs/) prompt collection — four themes, all
-built around Nerd Font glyphs and true color.
+My personal [Starship](https://starship.rs/) prompt collection — a handful of
+themes built around Nerd Font glyphs and true color.
 
 ![starship preview](preview/acats.png)
 
@@ -11,10 +11,12 @@ Tested with fish 4.6 and Starship 1.24 on Fedora 44.
 
 | file | look |
 | --- | --- |
-| `jack.toml` | Rose Pine pill segments: user, directory, git, languages, clock — **active by default** |
-| `starship.toml` | blocky black/red/green powerline-style `PROMPT` bar |
+| `onyx.toml` | super minimal Catppuccin Mocha on black, no clock — **active by default** |
+| `mist.toml` | minimal Catppuccin Mocha pill segments, no clock |
+| `jack.toml` | Rose Pine pill segments: user, directory, git, languages, clock |
 | `blue.toml` | Catppuccin Mocha boxed prompt (by [a3chron](https://github.com/a3chron)) |
 | `jetpack.toml` | the dense [Jetpack preset](https://starship.rs/presets/jetpack) with a right prompt |
+| `starship.toml` | blocky black/red/green powerline-style `PROMPT` bar |
 
 `preview/acats.png` is the shared screenshot used across my dotfiles.
 
@@ -26,12 +28,8 @@ Tested with fish 4.6 and Starship 1.24 on Fedora 44.
 | A [Nerd Font](https://www.nerdfonts.com/) (e.g. JetBrainsMono Nerd Font) | icons, custom glyphs, powerline separators |
 | A true-color terminal | `bg:`/`fg:` hex colors and gradients |
 | [fish](https://fishshell.com/) ≥ 3.x (tested on `4.6.0`) | shell integration; `init fish` |
-| Language toolchains *(optional)* | modules only appear when the toolchain is present |
-| `git` *(optional)* | branch/status/metrics modules |
-
-The language segments in `jack.toml` (`c`, `elixir`, `elm`, `golang`, `haskell`,
-`java`, `julia`, `nodejs`, `nim`, `rust`, `scala`, `conda`, `python`) are harmless
-when a toolchain is missing — Starship simply hides them.
+| `git` *(optional)* | branch/status modules |
+| Language toolchains *(optional)* | language modules only appear when the toolchain is present |
 
 ## Install
 
@@ -63,7 +61,7 @@ git clone https://github.com/Shroudmoa/starship-config ~/.config/starship
 Add to `~/.config/fish/config.fish`:
 
 ```fish
-set -gx STARSHIP_CONFIG ~/.config/starship/jack.toml
+set -gx STARSHIP_CONFIG ~/.config/starship/onyx.toml
 starship init fish | source
 ```
 
@@ -85,7 +83,9 @@ function starship-theme
         set -gx STARSHIP_CONFIG "$theme_dir/$theme.toml"
     else
         echo "Available themes:"
-        ls $theme_dir
+        for f in $theme_dir/*.toml
+            basename $f .toml
+        end
         return 1
     end
 
@@ -97,6 +97,8 @@ end
 Usage:
 
 ```fish
+starship-theme onyx      # ~/.config/starship/onyx.toml (default)
+starship-theme mist      # ~/.config/starship/mist.toml
 starship-theme jack      # ~/.config/starship/jack.toml
 starship-theme blue      # ~/.config/starship/blue.toml
 starship-theme jetpack   # ~/.config/starship/jetpack.toml

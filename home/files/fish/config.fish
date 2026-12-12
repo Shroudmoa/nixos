@@ -74,14 +74,16 @@ function starship-theme
         set -gx STARSHIP_CONFIG "$theme_dir/$theme.toml"
     else
         echo "Available themes:"
-        ls $theme_dir
+        for f in $theme_dir/*.toml
+            basename $f .toml
+        end
         return 1
     end
 
     echo "Switched Starship theme to: $theme"
     starship init fish | source
 end
-set -gx STARSHIP_CONFIG ~/.config/starship/jack.toml
+set -gx STARSHIP_CONFIG ~/.config/starship/onyx.toml
 
 #############################################################
 

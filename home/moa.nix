@@ -105,6 +105,12 @@ in
   enable = true;
   enableFishIntegration = true;
   };
+  programs.zen-browser = {
+    enable = true;
+    setAsDefaultBrowser = true;
+  };
+
+
   programs.onlyoffice = {
     enable = true;
     # Keep the migrated config values in the HM module so the generated file
@@ -272,6 +278,7 @@ in
      docker-compose
      lazydocker
      opencode
+     visidata
 
      # proton-cli
   ];
