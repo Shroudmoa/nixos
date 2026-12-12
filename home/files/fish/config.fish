@@ -8,7 +8,7 @@ set -gx DISPLAY :99
 alias c='cd ..'
 alias yy='z'
 alias x='zi'
-alias q='cd "$(find . -mindepth 1 -maxdepth 1 -type d | fzf)"'
+alias q='cd "$(find . -mindepth 1 -maxdepth 6 -type d | fzf)"'
 alias g='glow'
 alias wire='sudo env DISPLAY=$DISPLAY QT_QPA_PLATFORM=xcb QT_QPA_PLATFORMTHEME=qt6ct QT_STYLE_OVERRIDE=kvantum wireshark'
 alias h='cd ~/shroud'
@@ -24,6 +24,12 @@ alias max="sshm"
 alias m="mirador" #https://github.com/jchultarsky/mirador.git
 alias d="clear && ls"
 
+
+alias b='cd -'
+alias ..='cd ..'
+alias ...='cd ../..'
+alias ....='cd ../../..'
+alias fkill='ps aux | fzf | awk "{print \$2}" | xargs -r kill'
 
 alias l='eza --tree --level=2 --icons'
 alias ls='eza --icons --group-directories-first'
