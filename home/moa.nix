@@ -283,6 +283,7 @@ in
      dig
      ffmpeg
      tea
+     visidata
 
      # proton-cli
   ];
