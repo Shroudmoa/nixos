@@ -284,7 +284,12 @@ in
      ffmpeg
      tea
      visidata
-
+     claude-code
+     nodejs
+     pandoc
+     typst
+     mermaid-cli
+     d2
      # proton-cli
   ];
 

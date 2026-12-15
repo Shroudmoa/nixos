@@ -1,0 +1,17 @@
+
+transition:
+  duration_millis: 500
+  frames: 30
+  animation:
+    style: fade
+
+mermaid:
+  scale: 2
+
+d2:
+  scale: 2
+
+defaults:
+  theme: dark
+  validate_overflows: always
+
