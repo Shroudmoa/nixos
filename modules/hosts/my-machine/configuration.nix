@@ -189,6 +189,11 @@
      enable = true;
      enableSSHSupport = true;
    };
+     
+  programs.gpu-screen-recorder = {
+    enable = true;
+    ui.enable = true;
+  };
 
   # List services that you want to enable:
 

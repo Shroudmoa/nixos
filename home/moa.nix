@@ -182,7 +182,7 @@ in
     jq
     # launchers / bars / notifications
     # rofi
-    # fuzzel
+    fuzzel
     wlogout
     # swaylock
     # swaynotificationcenter
@@ -279,6 +279,15 @@ in
      lazydocker
      opencode
      visidata
+     nodejs
+     pandoc
+     typst
+     mermaid-cli
+     d2
+     unzip
+     element-desktop
+     kooha
+
 
      # proton-cli
   ];

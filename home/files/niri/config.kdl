@@ -277,7 +277,7 @@ binds {
     Mod+Shift+Slash { show-hotkey-overlay; }
 
     Mod+Return hotkey-overlay-title="Open a Terminal: kitty" { spawn "sh" "-c" "alacritty"; }
-    Mod+D hotkey-overlay-title="Run an Application: fuzzel" { spawn-sh "dms ipc call spotlight toggle"; }
+    Mod+D hotkey-overlay-title="Run an Application: fuzzel" { spawn-sh "fuzzel"; } //dms ipc call spotlight toggle
     Mod+Alt+L hotkey-overlay-title="Lock the Screen: swaylock" {spawn-sh "dms ipc call lock lock"; }
     //    dms ipc call lock lock
     // "sh" "-c" "swaylock -f -c 1e1e2e";
