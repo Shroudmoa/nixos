@@ -31,15 +31,10 @@ in
 
   xdg.enable = true;
 
-  # Niri is Wayland-only, so X11 apps (TeamViewer, OnlyOffice, Wireshark, ...)
-  # need the separate Xwayland instance provided by xwayland-satellite. Keep a
-  # fixed display number for it.
-  #
-  # home.sessionVariables only writes a shell profile (which nothing sources
-  # here), so also expose DISPLAY to the graphical session via environment.d.
-  # Fish gets it directly from home/files/fish/config.fish.
-  home.sessionVariables.DISPLAY = ":99";
-  systemd.user.sessionVariables.DISPLAY = ":99";
+  # Do NOT export DISPLAY globally here. GDM/Xorg gives each X11 session its
+  # real display (usually :0); forcing :99 broke browsers under oxwm. Fish
+  # selects :99 only for Wayland/niri sessions, where X11 apps use the
+  # xwayland-satellite instance below.
 
   systemd.user.services.xwayland-satellite = {
     Unit = {
@@ -181,7 +176,7 @@ in
     zoxide
     jq
     # launchers / bars / notifications
-    # rofi
+    rofi # X11 launcher for the oxwm session (fuzzel is Wayland-only)
     fuzzel
     wlogout
     # swaylock
@@ -287,6 +282,7 @@ in
      unzip
      element-desktop
      kooha
+     feh
 
 
      # proton-cli

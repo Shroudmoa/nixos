@@ -60,10 +60,40 @@
   virtualisation.docker.enable = true;
 
   programs.virt-manager.enable = true;
+  services.xserver.windowManager.oxwm.enable = true;
+  # Boot straight into oxwm; niri/gnome are still selectable from GDM.
+  services.displayManager.defaultSession = "oxwm";
 
+  # Xinerama with two active modesetting screens crashes Xorg 21.1 on VT
+  # switch (dixGetPrivateAddr / RRGetInfo assertion), and it also disables
+  # RandR, which makes alacritty panic with "UnsupportedExtension". Use one
+  # X screen + RandR instead. The second GPU is left unconfigured so Xorg
+  # adds it as a GPU screen and AutoBindGPU exposes its output on :0.
+  # oxwm 0.12 crashes in updateGeom() if RandR changes geometry after it is
+  # running, so the layout is applied here, before the window manager starts.
+  services.xserver.displayManager.sessionCommands = ''
+    XRANDR=${pkgs.xrandr}/bin/xrandr ${pkgs.bash}/bin/bash ${./oxwm-monitors.sh} || true
+  '';
 
   # Enable the X11 windowing system.
   services.xserver.enable = true;
+  services.xserver.videoDrivers = [ ];
+  services.xserver.extraConfig = ''
+    Section "Device"
+      Identifier "Device-gpu"
+      Driver "modesetting"
+      BusID "PCI:1:0:0"
+    EndSection
+    Section "Screen"
+      Identifier "Screen-gpu"
+      Device "Device-gpu"
+      DefaultDepth 24
+    EndSection
+  '';
+  services.xserver.serverLayoutSection = ''
+    Screen 0 "Screen-gpu" 0 0
+    Option "AutoBindGPU" "true"
+  '';
   services.teamviewer.enable = true;
 
   # Enable the GNOME Desktop Environment.
