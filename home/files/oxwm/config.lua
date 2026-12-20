@@ -112,6 +112,8 @@ oxwm.bar.set_scheme_urgent(colors.bg, colors.red, colors.red)
 oxwm.key.bind({ modkey }, "Return", oxwm.spawn_terminal())
 oxwm.key.bind({ modkey }, "D", oxwm.spawn({ "sh", "-c", "rofi -show drun" }))
 oxwm.key.bind({ modkey }, "B", oxwm.spawn({ "sh", "-c", "xdg-open https://github.com" }))
+oxwm.key.bind({ modkey }, "M", oxwm.spawn({ "wpctl", "set-mute", "53", "toggle" }))
+
 -- No monitors.sh binding: xrandr geometry changes crash oxwm 0.12.0 in
 -- updateGeom() (Zig integerOverflow). GDM sessionCommands runs
 -- oxwm-monitors.sh before oxwm starts, so the layout is already in place.
