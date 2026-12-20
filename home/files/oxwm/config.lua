@@ -24,28 +24,41 @@ local colors = {
 local tags = { "1", "2", "3", "4", "5", "6", "7", "8", "9" }
 
 local blocks = {
-    oxwm.bar.block.static({
-        text = " ",
-        interval = 999999,
-        color = colors.grey,
-        underline = false,
-    }),
+    -- oxwm.bar.block.static({
+    --     text = " ",
+    --     interval = 999999,
+    --     color = colors.grey,
+    --     underline = false,
+    -- }),
+    -- oxwm.bar.block.datetime({
+    --     format = "{}",
+    --     date_format = "%a %d %b %R",
+    --     interval = 30,
+    --     color = colors.teal,
+    --     underline = false,
+    -- }),
+    -- oxwm.bar.block.static({
+    --     text = " ",
+    --     interval = 999999,
+    --     color = colors.grey,
+    --     underline = false,
+    -- }),
+    -- oxwm.bar.block.systray({
+    --     color = colors.grey,
+    --     underline = false,
+    -- }),
     oxwm.bar.block.datetime({
         format = "{}",
-        date_format = "%a %d %b %R",
-        interval = 30,
-        color = colors.teal,
-        underline = false,
+        date_format = "%H:%M",
+        interval = 60,
+        color = "#0db9d7",
+        underline = true,
     }),
-    oxwm.bar.block.static({
-        text = " ",
-        interval = 999999,
-        color = colors.grey,
-        underline = false,
-    }),
-    oxwm.bar.block.systray({
-        color = colors.grey,
-        underline = false,
+    oxwm.bar.block.ram({
+        format = "RAM: {used}/{total} GB",
+        interval = 5,
+        color = "#7aa2f7",
+        underline = true,
     }),
 }
 
@@ -122,16 +135,16 @@ oxwm.key.bind({ modkey }, "C", oxwm.layout.set("tiling"))
 oxwm.key.bind({ modkey }, "N", oxwm.layout.cycle())
 oxwm.key.bind({ modkey }, "A", oxwm.toggle_gaps())
 oxwm.key.bind({ modkey }, "S", oxwm.toggle_bar())
-oxwm.key.bind({ modkey }, "H", oxwm.set_master_factor(-5))
-oxwm.key.bind({ modkey }, "L", oxwm.set_master_factor(5))
+oxwm.key.bind({ "Control" }, "H", oxwm.set_master_factor(-5))
+oxwm.key.bind({ "Control" }, "L", oxwm.set_master_factor(5))
 oxwm.key.bind({ modkey }, "I", oxwm.inc_num_master(1))
 oxwm.key.bind({ modkey }, "P", oxwm.inc_num_master(-1))
 
 -- Monitors (only useful when Xorg sees the GPU outputs)
-oxwm.key.bind({ modkey }, "Comma", oxwm.monitor.focus(-1))
-oxwm.key.bind({ modkey }, "Period", oxwm.monitor.focus(1))
-oxwm.key.bind({ modkey, "Shift" }, "Comma", oxwm.monitor.tag(-1))
-oxwm.key.bind({ modkey, "Shift" }, "Period", oxwm.monitor.tag(1))
+oxwm.key.bind({ modkey }, "H", oxwm.monitor.focus(-1))
+oxwm.key.bind({ modkey }, "L", oxwm.monitor.focus(1))
+oxwm.key.bind({ modkey, "Shift" }, "H", oxwm.monitor.tag(-1))
+oxwm.key.bind({ modkey, "Shift" }, "L", oxwm.monitor.tag(1))
 
 -- Tags
 for i = 1, 9 do
