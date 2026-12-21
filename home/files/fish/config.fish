@@ -1,9 +1,14 @@
 set fish_greeting
 set -gx EDITOR nvim
 
-# Niri is Wayland-only; X11 apps (OnlyOffice, Wireshark, ...) use the
-# xwayland-satellite display on :99 (see home/moa.nix).
-set -gx DISPLAY :99
+# Niri is Wayland-only, so X11 apps there use xwayland-satellite on :99.
+# Under X11 (GDM -> oxwm/GNOME) keep GDM's real DISPLAY (:0) instead — forcing
+# :99 here made browsers and other GUI apps fail with "no display".
+if test "$XDG_SESSION_TYPE" = wayland
+    set -gx DISPLAY :99
+else if test "$DISPLAY" = :99; and test -S /tmp/.X11-unix/X0
+    set -gx DISPLAY :0
+end
 ######################################################
 alias c='cd ..'
 alias yy='z'
