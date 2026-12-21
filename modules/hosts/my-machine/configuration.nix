@@ -61,6 +61,11 @@
 
   programs.virt-manager.enable = true;
 
+  # oxwm (X11) window manager. Available as a GDM session alongside niri/GNOME.
+  services.xserver.windowManager.oxwm.enable = true;
+  # Boot straight into oxwm; niri/gnome are still selectable from GDM.
+  services.displayManager.defaultSession = "oxwm";
+
 
   # Enable the X11 windowing system.
   services.xserver.enable = true;
