@@ -1,36 +1,17 @@
-# The PC host. Everything shared with the laptop lives in modules/common.nix
-# and modules/profiles/*; only machine-specific bits stay here.
-{ self, inputs, pkgs, ... }: {
-  flake.nixosModules.pcConfiguration = {
-    imports = [
-      self.nixosModules.pcHardware
-      self.nixosModules.common
-      self.nixosModules.desktop
-      self.nixosModules.dev
-      self.nixosModules.oxwm
-      inputs.home-manager.nixosModules.home-manager
-    ];
-
-    boot.loader.systemd-boot.enable = true;
-    boot.loader.efi.canTouchEfiVariables = true;
-
-    networking.hostName = "nixosbtw";
+# Host-specific config for `pc`. Shared base/profiles/users are wired by
+# modules/hosts/default.nix.
+{ ... }: {
+  flake.nixosModules.pcConfig = { pkgs, ... }: {
     networking.networkmanager.enable = true;
-    networking.networkmanager.plugins = with pkgs; [
-      networkmanager-openvpn
-    ];
+    networking.networkmanager.plugins = with pkgs; [ networkmanager-openvpn ];
+
     services.openvpn.servers.visionmaxx = {
       autoStart = false;
       config = ''
         config /etc/openvpn/client/visionmaxx.conf
       '';
     };
-    networking.nameservers = [
-      "192.168.0.1"
-      "192.168.1.10"
-      "192.168.1.11"
-      "9.9.9.9"
-    ];
+
     networking.firewall.enable = false;
 
     # Two GPUs: one X screen + RandR instead of Xinerama. Xinerama with two
@@ -55,12 +36,5 @@
       Screen 0 "Screen-gpu" 0 0
       Option "AutoBindGPU" "true"
     '';
-
-    home-manager = {
-      useGlobalPkgs = true;
-      useUserPackages = true;
-      backupFileExtension = "hm-backup";
-      users.moa = self.homeModules.pc;
-    };
   };
 }

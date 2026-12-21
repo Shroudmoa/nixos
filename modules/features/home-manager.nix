@@ -1,8 +1,8 @@
-{ inputs, ... }:
+{ self, inputs, ... }:
 let
-  # Shared desktop home module: our dotfiles plus the DMS, Spicetify and Zen
-  # home modules. Host modules below layer their own overrides on top of it.
-  baseHomeModule = {
+  # Shared desktop home: dotfiles + DMS + Spicetify + Zen. Host modules layer
+  # their own overrides on top of it.
+  desktopHome = {
     imports = [
       (import ../../home/moa.nix)
       inputs.spicetify-nix.homeManagerModules.spicetify
@@ -12,29 +12,45 @@ let
   };
 in
 {
-  # The home-manager module lives outside ./modules so that import-tree does
-  # not try to evaluate it as a flake-parts module.
-  flake.homeModules.moa = baseHomeModule; # backwards-compatible alias
+  # Home-manager module lives outside ./modules so import-tree does not try to
+  # evaluate it as a flake-parts module.
+  flake.homeModules.moa = desktopHome;                       # desktop base
   flake.homeModules.pc = {
-    imports = [
-      baseHomeModule
-      (import ../../home/hosts/pc.nix)
-    ];
+    imports = [ desktopHome (import ../../home/hosts/pc.nix) ];
   };
   flake.homeModules.laptop = {
-    imports = [
-      baseHomeModule
-      (import ../../home/hosts/laptop.nix)
-    ];
+    imports = [ desktopHome (import ../../home/hosts/laptop.nix) ];
+  };
+  flake.homeModules.lap = {
+    imports = [ desktopHome (import ../../home/hosts/laptop.nix) ];
   };
 
-  # Standalone home-manager config for non-NixOS machines:
+  # Headless server home modules (shared shell setup + per-user extras).
+  flake.homeModules.serverCommon = {
+    imports = [ (import ../../home/server-common.nix) ];
+  };
+  flake.homeModules.admin = {
+    imports = [ (import ../../home/server-admin.nix) ];
+  };
+  flake.homeModules.vm = {
+    imports = [ (import ../../home/server-vm.nix) ];
+  };
+  flake.homeModules.serMoa = {
+    imports = [ (import ../../home/server-moa.nix) ];
+  };
+
+  # Aliases used by older host configs.
+  flake.homeModules.serverAdmin = self.homeModules.admin;
+  flake.homeModules.serverVm = self.homeModules.vm;
+  flake.homeModules.serverMoa = self.homeModules.serMoa;
+
+  # Standalone home-manager for non-NixOS machines:
   #   nix run github:nix-community/home-manager -- switch --flake .#moa@fedora
   flake.homeConfigurations."moa@fedora" = inputs.home-manager.lib.homeManagerConfiguration {
     pkgs = import inputs.nixpkgs {
       system = "x86_64-linux";
       config.allowUnfree = true;
     };
-    modules = [ baseHomeModule ];
+    modules = [ desktopHome ];
   };
 }

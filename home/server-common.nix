@@ -81,7 +81,7 @@ in
     zoxide
     fzf
     # editors / file management
-    nvim
+    neovim
     helix
     vim
     yazi

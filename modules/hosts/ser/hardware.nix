@@ -1,9 +1,9 @@
-# Hardware config for the `server` host.
+# Hardware config for the `ser` host.
 # Copied from hosts/pc/hardware.nix so the host builds out of the box.
 # For different hardware, replace this file with the output of:
 #   nixos-generate-config --show-hardware-config
 { self, inputs, ... }: {
-  flake.nixosModules.serverHardware = { config, lib, pkgs, modulesPath, ... }: {
+  flake.nixosModules.serHardware = { config, lib, pkgs, modulesPath, ... }: {
     imports = [
       (modulesPath + "/installer/scan/not-detected.nix")
     ];
