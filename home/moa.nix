@@ -290,6 +290,10 @@ in
      typst
      mermaid-cli
      d2
+     unzip
+     dmidecode
+     just
+     vhs
      # proton-cli
   ];
 
