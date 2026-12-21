@@ -137,8 +137,6 @@ oxwm.key.bind({ modkey }, "C", oxwm.layout.set("tiling"))
 oxwm.key.bind({ modkey }, "N", oxwm.layout.cycle())
 oxwm.key.bind({ modkey }, "A", oxwm.toggle_gaps())
 oxwm.key.bind({ modkey }, "S", oxwm.toggle_bar())
-oxwm.key.bind({ "Control" }, "H", oxwm.set_master_factor(-5))
-oxwm.key.bind({ "Control" }, "L", oxwm.set_master_factor(5))
 oxwm.key.bind({ modkey }, "I", oxwm.inc_num_master(1))
 oxwm.key.bind({ modkey }, "P", oxwm.inc_num_master(-1))
 
