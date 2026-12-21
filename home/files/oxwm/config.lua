@@ -113,6 +113,7 @@ oxwm.key.bind({ modkey }, "Return", oxwm.spawn_terminal())
 oxwm.key.bind({ modkey }, "D", oxwm.spawn({ "sh", "-c", "rofi -show drun" }))
 oxwm.key.bind({ modkey }, "B", oxwm.spawn({ "sh", "-c", "xdg-open https://github.com" }))
 oxwm.key.bind({ modkey }, "M", oxwm.spawn({ "wpctl", "set-mute", "53", "toggle" }))
+oxwm.key.bind({ modkey, "Shift" }, "S", oxwm.spawn({ "sh", "-c", "maim -s | xclip -selection clipboard -t image/png" }))
 
 -- No monitors.sh binding: xrandr geometry changes crash oxwm 0.12.0 in
 -- updateGeom() (Zig integerOverflow). GDM sessionCommands runs
@@ -168,7 +169,7 @@ oxwm.key.bind({}, "XF86MonBrightnessDown", oxwm.spawn({ "brightnessctl", "set", 
 -- Window manager
 oxwm.key.bind({ modkey, "Shift" }, "Q", oxwm.quit())
 oxwm.key.bind({ modkey, "Shift" }, "R", oxwm.restart())
-
+oxwm.key.bind({ modkey, "Shift" }, "S", oxwm.spawn({"sh", "-c", "maim -s | xclip -selection clipboard -t image/png"}))
 -- No autostart here: running xrandr after startup crashed oxwm 0.12.0 in
 -- updateGeom() (SIGABRT / integerOverflow). Monitor layout is handled before
 -- the WM starts by oxwm-monitors.sh via GDM sessionCommands.

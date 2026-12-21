@@ -242,6 +242,7 @@
 
   # Enable the OpenSSH daemon.
   services.openssh.enable = true;
+  security.pam.services.i3lock.enable = true;
   # services.tailscale.enable = true;
   services.tailscale = {
   enable = true;

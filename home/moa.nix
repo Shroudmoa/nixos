@@ -290,6 +290,11 @@ in
      dmidecode
      just
      vhs
+     blueman 
+     bluez
+     i3lock
+     maim
+     xclip
      # proton-cli
   ];
 
