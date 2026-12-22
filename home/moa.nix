@@ -283,6 +283,8 @@ in
      unzip
      element-desktop
      kooha
+     xclip
+     maim 
 
 
      # proton-cli

@@ -1,4 +1,4 @@
----@module 'oxwm'
+--@module 'oxwm'
 -------------------------------------------------------------------------------
 -- OXWM config — X11 session (GDM -> oxwm)
 -------------------------------------------------------------------------------
@@ -166,6 +166,9 @@ oxwm.key.bind({}, "XF86MonBrightnessDown", oxwm.spawn({ "brightnessctl", "set", 
 -- Window manager
 oxwm.key.bind({ modkey, "Shift" }, "Q", oxwm.quit())
 oxwm.key.bind({ modkey, "Shift" }, "R", oxwm.restart())
+oxwm.key.bind({ modkey, "Shift" }, "S", oxwm.spawn({"sh", "-c", "maim -s | xclip -selection clipboard -t image/png"}))
+
+
 
 -- No autostart here: running xrandr after startup crashed oxwm 0.12.0 in
 -- updateGeom() (SIGABRT / integerOverflow). Monitor layout is handled before
