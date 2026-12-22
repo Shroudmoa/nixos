@@ -1,6 +1,20 @@
 set fish_greeting
 set -gx EDITOR nvim
+if status is-interactive
 
+    # X11 configuration
+    if set -q DISPLAY; and type -q xset
+        xset r rate 150 50
+        xset s off
+        xset -dpms
+    end
+
+    # System information
+    if type -q fastfetch
+        fastfetch
+    end
+
+end
 # Niri is Wayland-only, so X11 apps there use xwayland-satellite on :99.
 # Under X11 (GDM -> oxwm/GNOME) keep GDM's real DISPLAY (:0) instead — forcing
 # :99 here made browsers and other GUI apps fail with "no display".
@@ -22,12 +36,17 @@ alias a='cd ~/awesome'
 
 
 alias ni='sudo nixos-rebuild switch --flake ~/myNixOS#myMachine'
+alias pc='sudo nixos-rebuild switch --flake ~/myNixOS#pc'
+alias lap='sudo nixos-rebuild switch --flake ~/myNixOS#lap'
+alias ser='sudo nixos-rebuild switch --flake ~/myNixOS#ser'
+
+
+
 alias re='systemctl --user restart dms 2>/dev/null || pkill -f dms'
 alias gc='sudo nix-collect-garbage -d && nix-collect-garbage -d'
 
 alias max="sshm" 
 alias m="mirador" #https://github.com/jchultarsky/mirador.git
-alias d="clear && ls"
 
 
 alias b='cd -'
@@ -56,22 +75,12 @@ alias lg='lazygit'
 alias lc='lazydocker'   
 alias lq='lazysql'
 
-#############################################
-alias nit='nitch'
-alias icat='kitten icat'
-export LS_COLORS="*.ini=31:*.ttf=36:*.toml=35"
 ###########################################################
 set -x PATH $PATH ~/.bin
 set -x PATH $PATH ~/.local/bin
 set -x PATH $PATH ~/.local/bin/eww
 set -x PATH $PATH ~/.local/bin/go/bin/
 set -x PATH $PATH ~/.cargo/bin
-alias work='$HOME/.bin/cleanup_after_start.sh'
-alias pipe='$HOME/Active/color-scripts/color-scripts/./pipes2'
-alias unlock='sudo rm /var/lib/pacman/db.lck' # remove pacman lock
-alias play='ncmpcpp'
-alias la='exa -a --color=always --group-directories-first' # all files and dirs
-
 #####################################################################
 #. ~/.config/fish/functions/noti.fish
 
