@@ -13,6 +13,10 @@ sudo nixos-rebuild switch --flake .#ser
 
 Old names still work: `#laptop` → `lap`, `#server` → `ser`, `#myMachine` → `pc`.
 
+For a from-scratch install from the minimal ISO (partitioning, `lsblk`,
+generating `hardware.nix`, adding a host for new hardware, UEFI vs BIOS/Gen 1),
+see [installation.md](installation.md).
+
 On a slow machine: append `--max-jobs 1 --cores 2`.
 
 ## Users
