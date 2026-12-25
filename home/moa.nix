@@ -285,6 +285,10 @@ in
      kooha
      xclip
      maim 
+     flameshot
+     ffmpeg
+     swaylock
+     i3lock
 
 
      # proton-cli

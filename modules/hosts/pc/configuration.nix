@@ -29,6 +29,8 @@
 
 
     networking.firewall.enable = false;
+    services.timesyncd.enable = false;
+
 
     # Two GPUs: one X screen + RandR instead of Xinerama. Xinerama with two
     # active modesetting screens crashes Xorg 21.1 on VT switch and disables
