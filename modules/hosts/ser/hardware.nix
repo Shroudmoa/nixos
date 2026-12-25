@@ -1,34 +1,31 @@
-# Hardware config for the `ser` host.
-# Copied from hosts/pc/hardware.nix so the host builds out of the box.
-# For different hardware, replace this file with the output of:
-#   nixos-generate-config --show-hardware-config
+# Hardware config for the `ser` host (192.168.90.53 VM).
+# Generated from the target machine with `nixos-generate-config`.
 { self, inputs, ... }: {
   flake.nixosModules.serHardware = { config, lib, pkgs, modulesPath, ... }: {
     imports = [
       (modulesPath + "/installer/scan/not-detected.nix")
     ];
 
-    boot.initrd.availableKernelModules = [ "xhci_pci" "ahci" "nvme" "usbhid" "usb_storage" "sd_mod" ];
+    boot.initrd.availableKernelModules = [ "sd_mod" "sr_mod" "xhci_pci" "ahci" "nvme" "usbhid" "usb_storage" ];
     boot.initrd.kernelModules = [ ];
     boot.kernelModules = [ "kvm-intel" ];
     boot.extraModulePackages = [ ];
 
     fileSystems."/" = {
-      device = "/dev/disk/by-uuid/5274e3a7-fcc7-47a6-808c-c8606821cb63";
+      device = "/dev/disk/by-uuid/4fe2b882-8f63-4a69-a4a2-25bc9ce303b8";
       fsType = "ext4";
     };
 
     fileSystems."/boot" = {
-      device = "/dev/disk/by-uuid/9BD5-21DE";
+      device = "/dev/disk/by-uuid/9CB4-90B8";
       fsType = "vfat";
-      options = [ "fmask=0077" "dmask=0077" ];
+      options = [ "fmask=0022" "dmask=0022" ];
     };
 
-    swapDevices = [
-      { device = "/dev/disk/by-uuid/7e40ed4e-2b88-4396-8231-7fb032b98204"; }
-    ];
+    swapDevices = [ ];
 
     nixpkgs.hostPlatform = lib.mkDefault "x86_64-linux";
     hardware.cpu.intel.updateMicrocode = lib.mkDefault config.hardware.enableRedistributableFirmware;
+    virtualisation.hypervGuest.enable = true;
   };
 }

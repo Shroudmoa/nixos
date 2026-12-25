@@ -15,7 +15,7 @@ let
   }:
   let
     desktop = kind == "desktop";
-    users = if desktop then [ "moa" ] else [ "admin" "vm" "moa" ];
+    users = [ "moa" ];
   in
   inputs.nixpkgs.lib.nixosSystem {
     system = "x86_64-linux";
@@ -72,8 +72,6 @@ in
       hardware = self.nixosModules.serHardware;
       config = self.nixosModules.serConfig;
       homeUsers = {
-        admin = self.homeModules.admin;
-        vm = self.homeModules.vm;
         moa = self.homeModules.serMoa;
       };
     };

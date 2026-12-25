@@ -6,5 +6,8 @@
 
   home.packages = with pkgs; [
     gh
+    git
+    neovim
+    lazygit
   ];
 }

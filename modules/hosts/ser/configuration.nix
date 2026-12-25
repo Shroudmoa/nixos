@@ -1,16 +1,6 @@
 # Host profile: headless server (ser, ser2, ser3, ...).
 # Desktop bits are deliberately absent. Users come from modules/users/*.nix;
-# this file only adds SSH keys, sudo/network/firewall and CLI packages.
-let
-  # Public SSH keys (from the Shroudmoa GitHub account) used to bootstrap the
-  # headless hosts. PUBLIC keys only - no private keys or secrets in this repo.
-  keys = [
-    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPGMMayNOhJ3Kp4GtQ3k3T295QlyYxckkLbtv886rVJt github/Shroudmoa-1"
-    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAILv3om/HLoV63xomdJAaR7WHEK/lnSZkrOplJuhhWIVj github/Shroudmoa-2"
-    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPDI/+HtQMCRPriuBGwiZMMcoYzB/Z0ZEnV5Nct18sl7 github/Shroudmoa-3"
-    "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIC/ru+zhFetcMGIQ/ho4l0PVITGlcGrZFcK/KEH+nu2T github/Shroudmoa-4"
-  ];
-in
+# this file only adds credentials, sudo/network/firewall and CLI packages.
 {
   flake.nixosModules.serConfig = { lib, pkgs, ... }: {
     nix.settings.experimental-features = [ "nix-command" "flakes" ];
@@ -25,11 +15,10 @@ in
     users.defaultUserShell = pkgs.fish;
     programs.fish.enable = true;
 
-    # SSH keys (public) from modules/users/keys.nix. Override per host if a
-    # machine should only accept a subset.
-    users.users.admin.openssh.authorizedKeys.keys = keys;
-    users.users.vm.openssh.authorizedKeys.keys = keys;
-    users.users.moa.openssh.authorizedKeys.keys = keys;
+    # VM credentials: root and the single user `moa` both use password "vm".
+    # SHA-512 hash of "vm"; replace before exposing this host.
+    users.users.root.hashedPassword = "$6$zP/SH0/aWbLs98N2$LUsDtpgG/9tXp.l2CRJH4aaAFh3bVa7fkatRYCViOl18PexkHxG5YsHseKXhhklYAvqOyxOrqhbpHS1NBy9Uj0";
+    users.users.moa.hashedPassword = "$6$zP/SH0/aWbLs98N2$LUsDtpgG/9tXp.l2CRJH4aaAFh3bVa7fkatRYCViOl18PexkHxG5YsHseKXhhklYAvqOyxOrqhbpHS1NBy9Uj0";
 
     security.sudo.wheelNeedsPassword = true;
 
@@ -42,11 +31,11 @@ in
     services.openssh = {
       enable = true;
       settings = {
-        PasswordAuthentication = false;
+        PasswordAuthentication = true;
         PubkeyAuthentication = true;
-        PermitRootLogin = "no";
+        PermitRootLogin = "yes";
         X11Forwarding = false;
-        AllowUsers = [ "admin" "vm" "moa" ];
+        AllowUsers = [ "root" "moa" ];
       };
     };
 
