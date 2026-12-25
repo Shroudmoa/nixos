@@ -1,131 +1,170 @@
-# nixos
+# NixOS configurations
 
-One flake, three hosts: `pc`, `lap` (laptop), `ser` (headless server). More
-hosts (`ser2`, `ser3`, `pc2`, ...) are one entry in `modules/hosts/registry.nix`.
+A small flake with three hosts — `pc`, `lap`, `ser` — built from standard NixOS
+modules. Each host is just two files: `configuration.nix` (settings) and
+`hardware-configuration.nix` (plain `nixos-generate-config` output). No
+flake-parts, no import-tree, no custom module framework.
 
-## Usage
-
-```sh
-sudo nixos-rebuild switch --flake .#pc
-sudo nixos-rebuild switch --flake .#lap
-sudo nixos-rebuild switch --flake .#ser
-```
-
-Old names still work: `#laptop` → `lap`, `#server` → `ser`, `#myMachine` → `pc`.
-
-For a from-scratch install from the minimal ISO (partitioning, `lsblk`,
-generating `hardware.nix`, adding a host for new hardware, UEFI vs BIOS/Gen 1),
-see [installation.md](installation.md).
-
-On a slow machine: append `--max-jobs 1 --cores 2`.
-
-## Users
-
-Three users exist on the headless hosts and are defined once each:
-
-| user   | role                          | defined in                  |
-| ------ | ----------------------------- | --------------------------- |
-| `admin`| admin (sudo via `wheel`)      | `modules/users/admin.nix`   |
-| `vm`   | low-privilege VM/service user | `modules/users/vm.nix`      |
-| `moa`  | desktop power-user            | `modules/users/moa.nix`     |
-
-Desktop hosts (`pc`, `lap`) only enable `moa`. Server hosts enable all three.
-SSH keys (public only) live in `modules/hosts/ser/configuration.nix`.
+Users are `admin`, `vm`, `moa` on every host. Dotfiles live in one tree
+(`home/files/`) and are shared by all users through `home/default.nix`; desktop
+extras (DMS, Spicetify, Zen, GUI packages) are added only for `moa` on `pc`/`lap`.
 
 ## Layout
 
 ```
-flake.nix                       # inputs + flake-parts entry point (import-tree ./modules)
-modules/
-  parts.nix                     # supported systems
-  common.nix                    # shared desktop base (no users hardcoded)
-  users/
-    admin.nix                   # user "admin"
-    vm.nix                      # user "vm"
-    moa.nix                     # user "moa"
-  profiles/
-    desktop.nix                 # niri + GNOME/X11, pipewire, printing, TeamViewer
-    dev.nix                     # docker, libvirtd, ollama, shell/tool packages
-  features/
-    home-manager.nix            # all flake.homeModules.* + moa@fedora
-    niri.nix                    # niri compositor + session
-    oxwm.nix                    # optional X11 session + monitor layout script
-  hosts/
-    registry.nix                # host list + mkHost builder (start here)
-    pc/{configuration,hardware}.nix
-    lap/{configuration,hardware}.nix
-    ser/{configuration,hardware}.nix
+flake.nix                       # inputs + mkHost + nixosConfigurations
+hosts/
+  common.nix                    # shared base: nix, locale, bootloader, SSH, users, home-manager
+  desktop.nix                   # shared desktop: niri, GNOME, oxwm, pipewire, docker/libvirtd
+  niri.nix                      # niri compositor
+  oxwm-monitors.sh              # RandR layout script for oxwm
+  pc/{configuration,hardware-configuration}.nix
+  lap/{configuration,hardware-configuration}.nix
+  ser/{configuration,hardware-configuration}.nix
 home/
-  moa.nix                       # shared desktop dotfiles + programs
-  hosts/pc.nix, hosts/laptop.nix# per-host home overrides
-  server-common.nix             # headless home setup (TUI dotfiles only)
-  server-{admin,vm,moa}.nix     # per-user extras on servers
-  files/                        # migrated ~/.config tree
+  default.nix                   # shared home-manager config (links home/files -> ~/.config)
+  desktop.nix                   # desktop-only home-manager add-on for moa
+  files/                        # dotfiles (mirrors ~/.config)
   niri-dms/, dms-seed/          # seeds for files DMS rewrites at runtime
 ```
 
-`registry.nix` is the single place where hosts are assembled. Each host has a
-small `configuration.nix` for machine-only tweaks and a `hardware.nix` for
-disk UUIDs/kernel modules. Shared base, profiles and users are selected by the
-builder, so adding a host does not duplicate the common setup.
+## Hosts
 
-## Adding a host
+| Flake target | Hostname | Base | Notes |
+| --- | --- | --- | --- |
+| `.#pc` | `nixosbtw` | desktop | Two-GPU Xorg config, OpenVPN, custom DNS, firewall off |
+| `.#lap` | `nixoslaptop` | desktop | Lid suspend, Bluetooth tweaks, no Ollama/Firefox |
+| `.#ser` | `ser` | headless | DHCP, SSH only, firewall allows port 22, no GUI |
 
-For another headless host (`ser2`):
+Old targets `#myMachine`, `#laptop`, `#server` remain as aliases.
 
-1. `cp -r modules/hosts/ser modules/hosts/ser2`
-2. In `ser2/hardware.nix`, rename `serHardware` → `ser2Hardware` and replace
-   the disk UUIDs with `nixos-generate-config --show-hardware-config` output.
-3. Add one entry to `flake.nixosConfigurations` in `modules/hosts/registry.nix`:
+## Users and SSH
+
+`hosts/common.nix` defines `admin` (wheel/sudo), `vm` (unprivileged) and `moa`
+(wheel + NetworkManager + docker + libvirtd). All three get the same **public**
+SSH keys from the Shroudmoa GitHub account; `ser` disables SSH password auth.
+Replace `sshKeys` in `hosts/common.nix` with your own public key before
+installing on a real machine. No private keys or secrets are in this repo.
+
+## Install from the NixOS minimal ISO (UEFI)
+
+Example uses `/dev/sda` for a blank disk with an EFI partition at `/mnt/boot`.
+**Replace `/dev/sda` with your actual disk** (`lsblk` first) — the next commands
+erase it.
+
+```sh
+# 0. Boot ISO, check UEFI and network
+ls /sys/firmware/efi/efivars
+timedatectl set-ntp true
+ip link
+
+# 1. Partition (GPT: 512 MiB ESP + rest ext4) and mount
+parted /dev/sda -- mklabel gpt
+parted /dev/sda -- mkpart ESP fat32 1MiB 513MiB
+parted /dev/sda -- set 1 esp on
+parted /dev/sda -- mkpart primary ext4 513MiB 100%
+
+mkfs.vfat -F32 -n BOOT /dev/sda1
+mkfs.ext4 -L NIXOS /dev/sda2
+mount /dev/disk/by-label/NIXOS /mnt
+mkdir -p /mnt/boot
+mount /dev/disk/by-label/BOOT /mnt/boot
+
+# Optional swapfile
+dd if=/dev/zero of=/mnt/swapfile bs=1M count=4096 status=progress
+chmod 600 /mnt/swapfile && mkswap /mnt/swapfile && swapon /mnt/swapfile
+
+# 2. Generate this machine's hardware config
+nixos-generate-config --root /mnt
+
+# 3. Clone this repo and replace the host's hardware-configuration.nix
+nix-shell -p git                     # only if git is missing on the ISO
+git clone https://github.com/Shroudmoa/nixos.git /tmp/nixos
+cd /tmp/nixos
+cp /mnt/etc/nixos/hardware-configuration.nix hosts/ser/hardware-configuration.nix
+# Edit hosts/common.nix (SSH keys) and hosts/ser/configuration.nix (hostname) if needed.
+
+# 4. Install
+nixos-install --flake .#ser          # set a root password when prompted
+umount -R /mnt
+reboot                               # eject the ISO
+```
+
+Use `.#lap` or `.#pc` instead of `.#ser` for a desktop, and copy the generated
+hardware file into `hosts/lap/` or `hosts/pc/` accordingly. On slow machines add
+`--max-jobs 1 --cores 2` to `nixos-install`.
+
+For **BIOS / Hyper-V Gen 1** (no UEFI), systemd-boot will not work. Use grub
+instead: create a 1 MiB `bios_grub` partition plus an ext4 root, no `/mnt/boot`
+mount, and set in the host's `configuration.nix`:
 
 ```nix
-ser2 = mkHost {
-  kind = "server";
-  hostname = "ser2";
-  hardware = self.nixosModules.ser2Hardware;
-  config = self.nixosModules.serConfig;   # reuse the shared server profile
-  homeUsers = {
-    admin = self.homeModules.admin;
-    vm = self.homeModules.vm;
-    moa = self.homeModules.serMoa;
-  };
+boot.loader.systemd-boot.enable = lib.mkForce false;
+boot.loader.efi.canTouchEfiVariables = lib.mkForce false;
+boot.loader.grub = {
+  enable = true;
+  efiSupport = false;
+  device = "/dev/sda";               # whole target disk, not a partition
 };
 ```
 
-Desktop clones (`pc2`, ...) use `kind = "desktop"` plus the desktop profiles
-already handled by `mkHost`; only their `hardware.nix` and host-specific
-`configuration.nix` need new files.
+On Hyper-V Gen 2, disable Secure Boot and, if EFI variables are read-only, set
+`boot.loader.efi.canTouchEfiVariables = false;`.
 
-## Hardware configuration
+## Add a host
 
-`modules/hosts/<host>/hardware.nix` is a flake-parts module exposing
-`flake.nixosModules.<host>Hardware`. Do not paste raw
-`nixos-generate-config` output over it — keep the
-`flake.nixosModules.<host>Hardware = { ... }: { ... };` wrapper. The `ser`
-hardware file is copied from the PC; regenerate it on the real server.
+1. `mkdir -p hosts/<name>`
+2. Copy a `configuration.nix` from an existing host and adjust its settings
+   (`networking.hostName`, etc.).
+3. Copy the target machine's `hardware-configuration.nix` from
+   `nixos-generate-config --root /mnt` (no wrapper needed).
+4. Add one line to `nixosConfigurations` in `flake.nix`:
 
-## Server SSH access
+```nix
+ser2 = mkHost "ser2";
+```
 
-`admin`, `vm` and `moa` currently accept the same public GitHub keys and
-password auth/root login are disabled. Trim/rotate per user in
-`modules/hosts/ser/configuration.nix` before exposing a server. After logging
-in as `admin`, run `passwd admin` for sudo.
+Then install with `nixos-install --flake .#ser2`.
 
-## Notes / gotchas
+## Everyday commands
 
-- **Niri + X11 coexist.** Niri is the Wayland desktop; GNOME and oxwm are
-  selectable from GDM. `DISPLAY=:99` is only picked by fish under Wayland.
-- **oxwm** enables a session in GDM plus a pre-WM RandR layout script. On `pc`,
-  `configuration.nix` forces one X screen + RandR to avoid an Xorg 21.1
-  Xinerama crash and alacritty's `UnsupportedExtension` panic.
-- **DankMaterialShell (DMS)** from the `dank-material-shell` input is seeded
-  once from `home/dms-seed/` and `home/niri-dms/` because it rewrites those
-  files at runtime.
-- **Spicetify** is applied at build time by `spicetify-nix`; do not run
-  `spicetify apply` manually.
-
-Standalone home-manager (non-NixOS):
+Run from a clone of this repo on the installed machine:
 
 ```sh
-nix run github:nix-community/home-manager -- switch --flake .#moa@fedora
+# Rebuild and switch to this host's config
+sudo nixos-rebuild switch --flake .#ser
+
+# Update inputs first, then rebuild
+nix flake update
+sudo nixos-rebuild switch --flake .#ser
+
+# Check the flake without building
+nix flake check --no-build
+
+# List available hosts
+nix flake show
+
+# Boot into the previous generation (recovery)
+sudo nixos-rebuild boot --rollback
+
+# Garbage collection (also runs weekly via nix.gc)
+sudo nix-collect-garbage -d
+
+# First login on a fresh server: set a password for sudo
+passwd admin
 ```
+
+On the installed machine, `/etc/nixos/configuration.nix` written by
+`nixos-install` is only a stub; always rebuild from the cloned repo with
+`--flake .#<host>`.
+
+## Troubleshooting
+
+| Symptom | Fix |
+| --- | --- |
+| `cannot find nixosConfigurations.<name>` | Check the name in `flake.nix` and run `nix flake show`. |
+| `Waiting for root device /dev/disk/by-uuid/...` | Wrong UUID in `hardware-configuration.nix`, or missing disk driver in `boot.initrd.availableKernelModules` (add `virtio_blk`, `hv_storvsc`, `nvme`, etc.). |
+| Boots back into ISO / "No bootable device" | BIOS mode with systemd-boot, or ESP not mounted at `/mnt/boot`. Use the grub override above. |
+| Input fetch / TLS errors during install | `timedatectl set-ntp true`, verify `curl -I https://github.com`. |
+| Cannot SSH after reboot | The public keys in `hosts/common.nix` are not yours; replace them and rebuild, or log in at the console as root. |
+| `nixos-rebuild` lock warning | `rm -f /run/nixos/switch-to-configuration.lock`, then retry. |

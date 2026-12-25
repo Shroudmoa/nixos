@@ -1,0 +1,74 @@
+# Shared by desktop hosts (pc, lap). Imported from their configuration.nix.
+{ pkgs, ... }: {
+  imports = [ ./niri.nix ];
+
+  # X11 (GNOME + optional oxwm) alongside niri (Wayland).
+  services.xserver.enable = true;
+  services.xserver.xkb = { layout = "de"; variant = ""; };
+  services.displayManager.gdm.enable = true;
+  services.desktopManager.gnome.enable = true;
+  services.xserver.windowManager.oxwm.enable = true;
+  security.pam.services.i3lock.enable = true;
+
+  # Runs before the WM starts: oxwm 0.12 crashes if RandR changes geometry
+  # while it is running.
+  services.xserver.displayManager.sessionCommands = ''
+    XRANDR=${pkgs.xrandr}/bin/xrandr ${pkgs.bash}/bin/bash ${./oxwm-monitors.sh} || true
+  '';
+
+  services.teamviewer.enable = true;
+  services.printing.enable = true;
+  security.rtkit.enable = true;
+  services.pulseaudio.enable = false;
+  services.pipewire = {
+    enable = true;
+    alsa.enable = true;
+    alsa.support32Bit = true;
+    pulse.enable = true;
+  };
+
+  virtualisation.libvirtd.enable = true;
+  virtualisation.docker.enable = true;
+  programs.virt-manager.enable = true;
+  services.ollama.enable = true;
+  programs.firefox.enable = true;
+  programs.gpu-screen-recorder = {
+    enable = true;
+    ui.enable = true;
+  };
+
+  environment.systemPackages = with pkgs; [
+    neovim
+    lazygit
+    helix
+    kitty
+    telegram-desktop
+    fuzzel
+    btop
+    alacritty
+    (appimage-run.override {
+      extraPkgs = pkgs: [ pkgs.libgpg-error ];
+    })
+  ];
+
+  # TeamViewer workaround: patchelf 0.19.2 produces overlapping LOAD segments
+  # in non-PIE binaries (NixOS/nixpkgs#576412), and QtWebEngine dlopens
+  # libudev.so.0. Remove once patchelf >= 0.19.3 lands.
+  nixpkgs.overlays = [
+    (final: prev: {
+      teamviewer = prev.teamviewer.overrideAttrs (old: {
+        patchelfFlags = (old.patchelfFlags or [ ]) ++ [ "--page-size" "2097152" ];
+        makeWrapperArgs = (old.makeWrapperArgs or [ ]) ++ [
+          "--set-default" "DISPLAY" ":99"
+        ];
+        postFixup = (old.postFixup or "") + ''
+          ln -sf ${final.systemd}/lib/libudev.so.1 \
+            "$out/share/teamviewer/tv_bin/RTlib/libudev.so.0"
+        '';
+      });
+    })
+  ];
+
+  # Desktop-only home modules for moa; admin and vm stay minimal.
+  home-manager.users.moa.imports = [ ../home/desktop.nix ];
+}

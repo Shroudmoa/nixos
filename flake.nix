@@ -1,28 +1,50 @@
 {
+  description = "NixOS configurations";
+
   inputs = {
     nixpkgs.url = "github:nixos/nixpkgs/nixos-unstable";
-
-    flake-parts.url = "github:hercules-ci/flake-parts";
-    import-tree.url = "github:vic/import-tree";
 
     home-manager.url = "github:nix-community/home-manager";
     home-manager.inputs.nixpkgs.follows = "nixpkgs";
 
-    # Applies Spicetify at build time, so Spotify's assets are patched in the
-    # Nix store instead of requiring writes at runtime.
+    # Desktop-only home-manager modules.
     spicetify-nix.url = "github:Gerg-L/spicetify-nix";
     spicetify-nix.inputs.nixpkgs.follows = "nixpkgs";
 
-    # DankMaterialShell (DMS) - not packaged in nixpkgs, provides the dms-shell
-    # package plus a home-manager module. Build against our nixpkgs.
     dank-material-shell.url = "github:AvengeMedia/DankMaterialShell";
     dank-material-shell.inputs.nixpkgs.follows = "nixpkgs";
 
     zen-browser.url = "github:0xc000022070/zen-browser-flake";
     zen-browser.inputs.nixpkgs.follows = "nixpkgs";
     zen-browser.inputs.home-manager.follows = "home-manager";
-
   };
 
-  outputs = inputs: inputs.flake-parts.lib.mkFlake {inherit inputs;} (inputs.import-tree ./modules);
+  outputs = inputs:
+    let
+      inherit (inputs.nixpkgs) lib;
+
+      # Each host is just hosts/<name>/configuration.nix +
+      # hosts/<name>/hardware-configuration.nix (standard nixos-generate-config output).
+      mkHost = name: lib.nixosSystem {
+        system = "x86_64-linux";
+        specialArgs = { inherit inputs; };
+        modules = [
+          inputs.home-manager.nixosModules.home-manager
+          { home-manager.extraSpecialArgs = { inherit inputs; }; }
+          ./hosts/${name}/configuration.nix
+          ./hosts/${name}/hardware-configuration.nix
+        ];
+      };
+    in {
+      nixosConfigurations = rec {
+        pc = mkHost "pc";
+        lap = mkHost "lap";
+        ser = mkHost "ser";
+
+        # Aliases for older installs.
+        myMachine = pc;
+        laptop = lap;
+        server = ser;
+      };
+    };
 }
