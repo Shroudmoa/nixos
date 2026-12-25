@@ -1,64 +1,42 @@
---@module 'oxwm'
--------------------------------------------------------------------------------
--- OXWM config — X11 session (GDM -> oxwm)
--------------------------------------------------------------------------------
--- Reload with Mod+Shift+R after editing. Fuzzel stays the launcher for niri
--- (Wayland); rofi is the X11 launcher used here.
--------------------------------------------------------------------------------
-
 local modkey = "Mod4"
 local terminal = "alacritty"
+-- local tags = { "1", "2", "3", "4", "5", "6", "7", "8", "9" }
+-- local tags = { "壱", "弐", "参", "肆", "伍", "陸", "漆", "捌", "玖" }
+local tags = { "I", "II", "III", "IV", "V", "VI", "VII", "VIII", "IX" }
 
 local colors = {
-    fg = "#cdd6f4",
-    bg = "#11111b",
-    surface = "#313244",
-    blue = "#89b4fa",
-    teal = "#94e2d5",
-    mauve = "#cba6f7",
-    red = "#f38ba8",
-    yellow = "#f9e2af",
-    grey = "#6c7086",
+    fg = "#e4d7f5",
+    bg = "#0c0712",
+    surface = "#1a1024",
+    blue = "#8060b5",
+    teal = "#6d3b70",
+    mauve = "#b56bd4",
+    red = "#e04462",
+    yellow = "#d99b82",
+    grey = "#57445f",
 }
 
-local tags = { "1", "2", "3", "4", "5", "6", "7", "8", "9" }
-
 local blocks = {
-    -- oxwm.bar.block.static({
-    --     text = " ",
-    --     interval = 999999,
-    --     color = colors.grey,
-    --     underline = false,
-    -- }),
-    -- oxwm.bar.block.datetime({
-    --     format = "{}",
-    --     date_format = "%a %d %b %R",
-    --     interval = 30,
-    --     color = colors.teal,
-    --     underline = false,
-    -- }),
-    -- oxwm.bar.block.static({
-    --     text = " ",
-    --     interval = 999999,
-    --     color = colors.grey,
-    --     underline = false,
-    -- }),
-    -- oxwm.bar.block.systray({
-    --     color = colors.grey,
-    --     underline = false,
-    -- }),
     oxwm.bar.block.datetime({
-        format = "{}",
+        format = " 󰥔 {} ",
         date_format = "%H:%M",
-        interval = 60,
-        color = "#0db9d7",
-        underline = true,
+        interval = 30,
+        color = colors.mauve,
+        underline = false,
     }),
+
+    oxwm.bar.block.static({
+        text = "  │  ",
+        interval = 999999,
+        color = colors.grey,
+        underline = false,
+    }),
+
     oxwm.bar.block.ram({
-        format = "RAM: {used}/{total} GB",
+        format = "󰍛 {used}/{total} GB ",
         interval = 5,
-        color = "#7aa2f7",
-        underline = true,
+        color = colors.red,
+        underline = false,
     }),
 }
 
@@ -88,14 +66,6 @@ oxwm.gaps.set_smart(true)
 oxwm.gaps.set_inner(8, 8)
 oxwm.gaps.set_outer(8, 8)
 
--- Window rules
-oxwm.rule.add({ class = "Alacritty", tag = 1 })
-oxwm.rule.add({ class = "Firefox", tag = 2 })
-oxwm.rule.add({ class = "Zen", tag = 2 })
-oxwm.rule.add({ class = "Librewolf", tag = 2 })
-oxwm.rule.add({ instance = "mpv", floating = true })
-oxwm.rule.add({ title = "Picture-in-Picture", floating = true })
-
 -- Bar
 oxwm.bar.set_font("monospace:style=Bold:size=10")
 oxwm.bar.set_position("top")
@@ -105,18 +75,11 @@ oxwm.bar.set_scheme_occupied(colors.fg, colors.bg, colors.blue)
 oxwm.bar.set_scheme_selected(colors.bg, colors.blue, colors.mauve)
 oxwm.bar.set_scheme_urgent(colors.bg, colors.red, colors.red)
 
--------------------------------------------------------------------------------
--- Keybindings
--------------------------------------------------------------------------------
 -- Launchers / apps
 oxwm.key.bind({ modkey }, "Return", oxwm.spawn_terminal())
 oxwm.key.bind({ modkey }, "D", oxwm.spawn({ "sh", "-c", "rofi -show drun" }))
 oxwm.key.bind({ modkey }, "B", oxwm.spawn({ "sh", "-c", "xdg-open https://github.com" }))
 oxwm.key.bind({ modkey }, "M", oxwm.spawn({ "wpctl", "set-mute", "53", "toggle" }))
-
--- No monitors.sh binding: xrandr geometry changes crash oxwm 0.12.0 in
--- updateGeom() (Zig integerOverflow). GDM sessionCommands runs
--- oxwm-monitors.sh before oxwm starts, so the layout is already in place.
 
 -- Window management
 oxwm.key.bind({ modkey }, "Q", oxwm.client.kill())
@@ -167,9 +130,3 @@ oxwm.key.bind({}, "XF86MonBrightnessDown", oxwm.spawn({ "brightnessctl", "set", 
 oxwm.key.bind({ modkey, "Shift" }, "Q", oxwm.quit())
 oxwm.key.bind({ modkey, "Shift" }, "R", oxwm.restart())
 oxwm.key.bind({ modkey, "Shift" }, "S", oxwm.spawn({"sh", "-c", "maim -s | xclip -selection clipboard -t image/png"}))
-
-
-
--- No autostart here: running xrandr after startup crashed oxwm 0.12.0 in
--- updateGeom() (SIGABRT / integerOverflow). Monitor layout is handled before
--- the WM starts by oxwm-monitors.sh via GDM sessionCommands.
