@@ -127,6 +127,16 @@ ser2 = mkHost "ser2";
 
 Then install with `nixos-install --flake .#ser2`.
 
+## oxwm fork
+
+`pkgs.oxwm` on desktop hosts is built from our fork
+[`Shroudmoa/oxwm`](https://github.com/Shroudmoa/oxwm) (`master`: upstream
+`v0.12.0` + focus fixes — following a window sent to another monitor, and
+skipping non-focusable clients when choosing focus). The fork is pinned as the
+`oxwm-fork` input in `flake.nix`; update it with `nix flake update oxwm-fork`.
+Monitor order and the feh wallpaper live in `hosts/oxwm-monitors.sh` and
+`hosts/oxwm-wallpaper.sh`. niri is configured independently.
+
 ## Everyday commands
 
 Run from a clone of this repo on the installed machine:

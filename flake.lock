@@ -112,11 +112,28 @@
         "type": "github"
       }
     },
+    "oxwm-fork": {
+      "flake": false,
+      "locked": {
+        "lastModified": 1798235683,
+        "narHash": "sha256-eS7xIHfh+axUwsoCvMqk6k7LXlsP2rGpkjE/y+f0TcU=",
+        "owner": "Shroudmoa",
+        "repo": "oxwm",
+        "rev": "d8169e1894ac78f2685c1f766900d643250f2938",
+        "type": "github"
+      },
+      "original": {
+        "owner": "Shroudmoa",
+        "repo": "oxwm",
+        "type": "github"
+      }
+    },
     "root": {
       "inputs": {
         "dank-material-shell": "dank-material-shell",
         "home-manager": "home-manager",
         "nixpkgs": "nixpkgs",
+        "oxwm-fork": "oxwm-fork",
         "spicetify-nix": "spicetify-nix",
         "zen-browser": "zen-browser"
       }

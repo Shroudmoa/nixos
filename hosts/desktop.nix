@@ -1,5 +1,5 @@
 # Shared by desktop hosts (pc, lap). Imported from their configuration.nix.
-{ pkgs, ... }: {
+{ pkgs, inputs, ... }: {
   imports = [ ./niri.nix ];
 
   # X11 (GNOME + optional oxwm) alongside niri (Wayland).
@@ -62,6 +62,13 @@
   # in non-PIE binaries (NixOS/nixpkgs#576412), and QtWebEngine dlopens
   # libudev.so.0. Remove once patchelf >= 0.19.3 lands.
   nixpkgs.overlays = [
+    # Build oxwm from our fork (Shroudmoa/oxwm master), which carries the
+    # multi-monitor focus fixes on top of upstream v0.12.0.
+    (final: prev: {
+      oxwm = prev.oxwm.overrideAttrs (_old: {
+        src = inputs.oxwm-fork;
+      });
+    })
     (final: prev: {
       teamviewer = prev.teamviewer.overrideAttrs (old: {
         patchelfFlags = (old.patchelfFlags or [ ]) ++ [ "--page-size" "2097152" ];

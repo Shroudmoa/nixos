@@ -17,6 +17,13 @@
     zen-browser.url = "github:0xc000022070/zen-browser-flake";
     zen-browser.inputs.nixpkgs.follows = "nixpkgs";
     zen-browser.inputs.home-manager.follows = "home-manager";
+
+    # Our oxwm fork: upstream v0.12.0 plus multi-monitor focus fixes on master.
+    # Used as a plain source to override pkgs.oxwm.src in hosts/desktop.nix.
+    oxwm-fork = {
+      url = "github:Shroudmoa/oxwm";
+      flake = false;
+    };
   };
 
   outputs = inputs:
