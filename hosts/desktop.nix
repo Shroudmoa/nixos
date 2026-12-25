@@ -17,6 +17,11 @@
   '';
 
   services.teamviewer.enable = true;
+  services.tailscale = {
+    enable = true;
+    extraSetFlags = [ "--accept-dns=false" ];
+  };
+
   services.printing.enable = true;
   security.rtkit.enable = true;
   services.pulseaudio.enable = false;

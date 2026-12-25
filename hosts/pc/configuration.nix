@@ -11,13 +11,16 @@
       config /etc/openvpn/client/visionmaxx.conf
     '';
   };
+  # Order matters: VPN-internal resolvers first, then public fallback.
   networking.nameservers = [
-    "192.168.0.1"
     "192.168.1.10"
     "192.168.1.11"
+    "192.168.0.1"
     "9.9.9.9"
+    "1.1.1.1"
   ];
   networking.firewall.enable = false;
+  services.timesyncd.enable = false;
 
   # Two GPUs: one X screen + RandR instead of Xinerama. Xinerama with two
   # active modesetting screens crashes Xorg 21.1 on VT switch and disables
