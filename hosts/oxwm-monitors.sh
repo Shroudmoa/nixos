@@ -1,10 +1,18 @@
 #!/usr/bin/env bash
-# Lay out the two X outputs before oxwm/GNOME starts.
+# Lay out the three X outputs before oxwm/GNOME starts.
 #
 # oxwm 0.12.0 crashes in updateGeom() when RandR changes the root geometry
 # while the WM is running, so this must stay in GDM sessionCommands rather than
 # in an oxwm autostart/keybinding.
 set -uo pipefail
+
+# Physical left-to-right order on pc (connector names from `xrandr --query`):
+#   HDMI-1-2 = left   (PL2280H)
+#   HDMI-1   = middle (PL2480H)
+#   DP-1-2   = right  (PL2280H)
+# The two GPUs + AutoBindGPU do not give a reliable left-to-right order, so pin
+# it here. This is X11/oxwm only; niri/Wayland is configured separately.
+MONITOR_ORDER=(HDMI-1-2 HDMI-1 DP-1-2)
 
 log() {
     printf 'oxwm-monitors: %s\n' "$*" >&2
@@ -49,6 +57,7 @@ if [[ -n "$providers" ]]; then
         log "binding provider $sink_id to output source $source_id"
         $XRANDR --setprovideroutputsource "$sink_id" "$source_id" 2>/dev/null \
             || log "provider bind failed; continuing with available outputs"
+        sleep 0.3
     fi
 fi
 
@@ -57,11 +66,6 @@ query="$($XRANDR --query 2>/dev/null || true)"
 
 mapfile -t outputs < <(awk '$2 == "connected" {print $1}' <<<"$query")
 ((${#outputs[@]} > 0)) || exit 0
-
-# Keep the already-primary output first, then use the known connector names,
-# then anything else. This gives a stable left-to-right arrangement.
-current_primary="$(awk '$2 == "connected" && / primary/ {print $1; exit}' <<<"$query")"
-preferred=(HDMI-A-1 HDMI-1 HDMI-A-3 HDMI-3 DP-1 DP-2 DP-3 HDMI-A-2 HDMI-2 eDP-1 eDP)
 
 contains() {
     local needle="$1"
@@ -75,19 +79,31 @@ contains() {
 
 declare -A seen=()
 ordered=()
-if [[ -n "$current_primary" ]] && contains "$current_primary" "${outputs[@]}"; then
-    ordered+=("$current_primary")
-    seen["$current_primary"]=1
-fi
-
-for name in "${preferred[@]}"; do
-    for output in "${outputs[@]}"; do
-        if [[ "$output" == "$name" && -z "${seen[$output]:-}" ]]; then
-            ordered+=("$output")
-            seen["$output"]=1
+if ((${#MONITOR_ORDER[@]} > 0)); then
+    # Start with the pinned physical order, then append any other connected outputs.
+    for name in "${MONITOR_ORDER[@]}"; do
+        if contains "$name" "${outputs[@]}" && [[ -z "${seen[$name]:-}" ]]; then
+            ordered+=("$name")
+            seen["$name"]=1
         fi
     done
-done
+    log "using physical order: ${ordered[*]}"
+else
+    current_primary="$(awk '$2 == "connected" && / primary/ {print $1; exit}' <<<"$query")"
+    preferred=(HDMI-A-1 HDMI-1 HDMI-A-3 HDMI-3 DP-1 DP-2 DP-3 HDMI-A-2 HDMI-2 eDP-1 eDP)
+    if [[ -n "$current_primary" ]] && contains "$current_primary" "${outputs[@]}"; then
+        ordered+=("$current_primary")
+        seen["$current_primary"]=1
+    fi
+    for name in "${preferred[@]}"; do
+        for output in "${outputs[@]}"; do
+            if [[ "$output" == "$name" && -z "${seen[$output]:-}" ]]; then
+                ordered+=("$output")
+                seen["$output"]=1
+            fi
+        done
+    done
+fi
 
 while IFS= read -r output; do
     [[ -n "$output" && -z "${seen[$output]:-}" ]] || continue
@@ -98,8 +114,9 @@ done < <(printf '%s\n' "${outputs[@]}" | sort)
 previous=""
 for output in "${ordered[@]}"; do
     if [[ -z "$previous" ]]; then
-        log "enabling $output at 0,0"
-        $XRANDR --output "$output" --auto --primary --pos 0 0 2>/dev/null \
+        # --pos takes "XxY" (e.g. 0x0), NOT "0 0".
+        log "enabling $output (left) at 0x0"
+        $XRANDR --output "$output" --auto --primary --pos 0x0 2>/dev/null \
             || log "could not configure $output"
     else
         log "enabling $output right of $previous"

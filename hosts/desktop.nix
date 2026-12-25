@@ -14,6 +14,7 @@
   # while it is running.
   services.xserver.displayManager.sessionCommands = ''
     XRANDR=${pkgs.xrandr}/bin/xrandr ${pkgs.bash}/bin/bash ${./oxwm-monitors.sh} || true
+    FEH=${pkgs.feh}/bin/feh ${pkgs.bash}/bin/bash ${./oxwm-wallpaper.sh} || true
   '';
 
   services.teamviewer.enable = true;
@@ -51,6 +52,7 @@
     fuzzel
     btop
     alacritty
+    feh
     (appimage-run.override {
       extraPkgs = pkgs: [ pkgs.libgpg-error ];
     })

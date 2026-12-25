@@ -18,6 +18,7 @@ hosts/
   desktop.nix                   # shared desktop: niri, GNOME, oxwm, pipewire, docker/libvirtd
   niri.nix                      # niri compositor
   oxwm-monitors.sh              # RandR layout script for oxwm
+  oxwm-wallpaper.sh             # feh wallpaper from ~/main/github/wallpapers/walls/
   pc/{configuration,hardware-configuration}.nix
   lap/{configuration,hardware-configuration}.nix
   ser/{configuration,hardware-configuration}.nix
