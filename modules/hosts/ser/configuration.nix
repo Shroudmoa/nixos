@@ -46,12 +46,15 @@
 
     environment.systemPackages = with pkgs; [
       git
+      btop
       curl
       wget
       fish
       tmux
-      htop
       neovim
+      lazygit
+      yazi
+
     ];
 
     system.stateVersion = "25.11";
