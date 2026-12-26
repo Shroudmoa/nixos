@@ -50,6 +50,9 @@ in
     fd
     bat
     eza
+    lua
+    powershell
+    zig
     jq
     neovim
     helix
