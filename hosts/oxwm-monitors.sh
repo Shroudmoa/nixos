@@ -1,86 +1,28 @@
 #!/usr/bin/env bash
-# Lay out the three X outputs before oxwm/GNOME starts.
+# X11/oxwm monitor layout, automated across reboots and hardware changes.
 #
-# oxwm 0.12.0 crashes in updateGeom() when RandR changes the root geometry
-# while the WM is running, so this must stay in GDM sessionCommands rather than
-# in an oxwm autostart/keybinding.
+# Connector names (HDMI-1, DP-1-2, ...) shuffle on this two-GPU box, so the
+# physical left-to-right order is saved by EDID monitor name+serial in
+# ~/.config/oxwm/monitor-order (outside this public repo).
+#
+# One-time setup (repeat whenever you rearrange/swap monitors):
+#   bash hosts/oxwm-monitors.sh --setup
+#
+# Every login/reboot, GDM sessionCommands runs this script with no args BEFORE
+# oxwm starts (oxwm 0.12.0 crashes if RandR geometry changes while running).
 set -uo pipefail
 
-# Physical left-to-right order on pc. Connector names (HDMI-1, DP-1-2, ...)
-# are NOT stable across reboots on this two-GPU setup, so match by EDID
-# monitor name/serial instead. This is X11/oxwm only; niri/Wayland is separate.
-MONITOR_ORDER_EDID=(
-    "PL2280H:11171V8800383"  # left
-    "PL2480H:11261V6601049"  # middle
-    "PL2280H:11171V8B00792"  # right
-)
+STATE="${OXWM_MONITOR_ORDER:-${XDG_CONFIG_HOME:-$HOME/.config}/oxwm/monitor-order}"
+XRANDR=${XRANDR:-xrandr}
+PYTHON3=${PYTHON3:-python3}
 
 log() {
     printf 'oxwm-monitors: %s\n' "$*" >&2
 }
 
-case "${XDG_SESSION_TYPE:-x11}" in
-    wayland) exit 0 ;;
-esac
-
-XRANDR=${XRANDR:-xrandr}
-command -v "$XRANDR" >/dev/null 2>&1 || exit 0
-
-providers="$($XRANDR --listproviders 2>/dev/null || true)"
-if [[ -n "$providers" ]]; then
-    source_ids=()
-    sink_ids=()
-
-    while IFS= read -r line; do
-        id="$(awk '{print $4}' <<<"$line")"
-        [[ "$id" =~ ^0x[[:xdigit:]]+$ ]] || continue
-        [[ "$line" == *"Source Output"* ]] && source_ids+=("$id")
-        [[ "$line" == *"Sink Output"* ]] && sink_ids+=("$id")
-    done <<<"$providers"
-
-    # AutoBindGPU normally does this already; repeat it only when two distinct
-    # providers exist, so an undriven second GPU output becomes available.
-    source_id=""
-    sink_id=""
-    if ((${#source_ids[@]} > 0 && ${#sink_ids[@]} > 0)); then
-        for id in "${source_ids[@]}"; do
-            for candidate in "${sink_ids[@]}"; do
-                if [[ "$candidate" != "$id" ]]; then
-                    source_id="$id"
-                    sink_id="$candidate"
-                    break 2
-                fi
-            done
-        done
-    fi
-
-    if [[ -n "$source_id" && -n "$sink_id" ]]; then
-        log "binding provider $sink_id to output source $source_id"
-        $XRANDR --setprovideroutputsource "$sink_id" "$source_id" 2>/dev/null \
-            || log "provider bind failed; continuing with available outputs"
-        sleep 0.3
-    fi
-fi
-
-query="$($XRANDR --query 2>/dev/null || true)"
-[[ -n "$query" ]] || exit 0
-
-mapfile -t outputs < <(awk '$2 == "connected" {print $1}' <<<"$query")
-((${#outputs[@]} > 0)) || exit 0
-
-contains() {
-    local needle="$1"
-    shift
-    local item
-    for item in "$@"; do
-        [[ "$item" == "$needle" ]] && return 0
-    done
-    return 1
-}
-
-# Print "output<TAB>NAME:SERIAL" for each connected output using EDID.
+# Print "output<TAB>NAME:SERIAL" for outputs with an EDID.
 edid_ids() {
-    $XRANDR --prop --verbose 2>/dev/null | "${PYTHON3:-python3}" -c '
+    "$XRANDR" --prop --verbose 2>/dev/null | "$PYTHON3" -c '
 import sys, binascii
 out = None
 edid = []
@@ -111,42 +53,123 @@ emit(out, edid)
 ' 2>/dev/null || true
 }
 
+connected_outputs() {
+    "$XRANDR" --query 2>/dev/null | awk '$2 == "connected" {print $1}'
+}
+
+if [[ "${1:-}" == --setup ]]; then
+    mapfile -t outputs < <(connected_outputs)
+    ((${#outputs[@]} > 0)) || { log "no connected outputs"; exit 1; }
+
+    declare -A id_of=()
+    while IFS=$'\t' read -r out id; do
+        [[ -n "$out" && -n "$id" ]] && id_of["$out"]="$id"
+    done < <(edid_ids)
+
+    echo "Connected monitors:"
+    i=0
+    for out in "${outputs[@]}"; do
+        i=$((i + 1))
+        printf '  %d) %s  (%s)\n' "$i" "${id_of[$out]:-$out}" "$out"
+    done
+    printf 'Type their numbers from physical left to right (e.g. 2 3 1): '
+    read -r -a picks || exit 1
+
+    chosen=()
+    for n in "${picks[@]}"; do
+        [[ "$n" =~ ^[0-9]+$ ]] && ((n >= 1 && n <= ${#outputs[@]})) || {
+            log "invalid selection: $n"; exit 1;
+        }
+        out="${outputs[$((n - 1))]}"
+        chosen+=("${id_of[$out]:-$out}")
+    done
+    mkdir -p "$(dirname "$STATE")"
+    printf '%s\n' "${chosen[@]}" > "$STATE"
+    log "saved order to $STATE"
+    exit 0
+fi
+
+[[ "${XDG_SESSION_TYPE:-x11}" == wayland ]] && exit 0
+command -v "$XRANDR" >/dev/null 2>&1 || exit 0
+
+# AutoBindGPU normally binds the second GPU; repeat so all outputs are visible.
+providers="$("$XRANDR" --listproviders 2>/dev/null || true)"
+source_ids=()
+sink_ids=()
+while IFS= read -r line; do
+    id="$(awk '{print $4}' <<<"$line")"
+    [[ "$id" =~ ^0x[[:xdigit:]]+$ ]] || continue
+    [[ "$line" == *"Source Output"* ]] && source_ids+=("$id")
+    [[ "$line" == *"Sink Output"* ]] && sink_ids+=("$id")
+done <<<"$providers"
+
+if ((${#source_ids[@]} > 0 && ${#sink_ids[@]} > 0)); then
+    for id in "${source_ids[@]}"; do
+        for candidate in "${sink_ids[@]}"; do
+            if [[ "$candidate" != "$id" ]]; then
+                log "binding provider $candidate to output source $id"
+                "$XRANDR" --setprovideroutputsource "$candidate" "$id" 2>/dev/null \
+                    || log "provider bind failed; continuing with available outputs"
+                sleep 0.3
+                break 2
+            fi
+        done
+    done
+fi
+
+mapfile -t outputs < <(connected_outputs)
+((${#outputs[@]} > 0)) || exit 0
+
 declare -A output_by_id=()
 while IFS=$'\t' read -r out id; do
-    [[ -n "$out" && -n "$id" ]] || continue
-    output_by_id["$id"]="$out"
+    [[ -n "$out" && -n "$id" ]] && output_by_id["$id"]="$out"
 done < <(edid_ids)
+
+contains() {
+    local needle="$1"
+    shift
+    local item
+    for item in "$@"; do
+        [[ "$item" == "$needle" ]] && return 0
+    done
+    return 1
+}
 
 declare -A seen=()
 ordered=()
-for want in "${MONITOR_ORDER_EDID[@]}"; do
-    out="${output_by_id[$want]:-}"
-    if [[ -n "$out" ]] && contains "$out" "${outputs[@]}" && [[ -z "${seen[$out]:-}" ]]; then
-        ordered+=("$out")
-        seen["$out"]=1
-        log "matched $want -> $out"
-    fi
-done
+if [[ -f "$STATE" ]]; then
+    while IFS= read -r want; do
+        [[ -n "$want" && "${want:0:1}" != "#" ]] || continue
+        out="${output_by_id[$want]:-}"
+        if [[ -n "$out" ]] && contains "$out" "${outputs[@]}" && [[ -z "${seen[$out]:-}" ]]; then
+            ordered+=("$out")
+            seen["$out"]=1
+            log "matched $want -> $out"
+        fi
+    done < "$STATE"
+else
+    log "no saved order in $STATE (run --setup); using current order"
+fi
 
-# Append any connected output not matched by EDID (new/unknown monitor).
-while IFS= read -r output; do
-    [[ -n "$output" && -z "${seen[$output]:-}" ]] || continue
-    ordered+=("$output")
-    seen["$output"]=1
-    log "appending unmatched output $output"
+# Append any connected output not in the saved order (new/unknown monitor).
+while IFS= read -r out; do
+    [[ -n "$out" && -z "${seen[$out]:-}" ]] || continue
+    ordered+=("$out")
+    seen["$out"]=1
+    log "appending unmatched output $out"
 done < <(printf '%s\n' "${outputs[@]}" | sort)
 
 previous=""
-for output in "${ordered[@]}"; do
+for out in "${ordered[@]}"; do
     if [[ -z "$previous" ]]; then
         # --pos takes "XxY" (e.g. 0x0), NOT "0 0".
-        log "enabling $output (left) at 0x0"
-        $XRANDR --output "$output" --auto --primary --pos 0x0 2>/dev/null \
-            || log "could not configure $output"
+        log "enabling $out (left) at 0x0"
+        "$XRANDR" --output "$out" --auto --primary --pos 0x0 2>/dev/null \
+            || log "could not configure $out"
     else
-        log "enabling $output right of $previous"
-        $XRANDR --output "$output" --auto --right-of "$previous" 2>/dev/null \
-            || log "could not configure $output"
+        log "enabling $out right of $previous"
+        "$XRANDR" --output "$out" --auto --right-of "$previous" 2>/dev/null \
+            || log "could not configure $out"
     fi
-    previous="$output"
+    previous="$out"
 done

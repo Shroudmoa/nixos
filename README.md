@@ -134,8 +134,12 @@ Then install with `nixos-install --flake .#ser2`.
 `v0.12.0` + focus fixes — following a window sent to another monitor, and
 skipping non-focusable clients when choosing focus). The fork is pinned as the
 `oxwm-fork` input in `flake.nix`; update it with `nix flake update oxwm-fork`.
-Monitor order and the feh wallpaper live in `hosts/oxwm-monitors.sh` and
-`hosts/oxwm-wallpaper.sh`. niri is configured independently.
+`hosts/oxwm-monitors.sh` remembers the physical left-to-right monitor order by
+EDID serial in `~/.config/oxwm/monitor-order`, so shuffled connector names after
+a reboot don't scramble the desktop. Run `bash hosts/oxwm-monitors.sh --setup`
+once (or after changing monitors) to pick the order; it's applied automatically
+before oxwm starts. The feh wallpaper is in `hosts/oxwm-wallpaper.sh`. niri is
+configured independently.
 
 ## Everyday commands
 
