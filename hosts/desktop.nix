@@ -13,7 +13,7 @@
   # Runs before the WM starts: oxwm 0.12 crashes if RandR changes geometry
   # while it is running.
   services.xserver.displayManager.sessionCommands = ''
-    XRANDR=${pkgs.xrandr}/bin/xrandr ${pkgs.bash}/bin/bash ${./oxwm-monitors.sh} || true
+    XRANDR=${pkgs.xrandr}/bin/xrandr PYTHON3=${pkgs.python3}/bin/python3 ${pkgs.bash}/bin/bash ${./oxwm-monitors.sh} || true
     FEH=${pkgs.feh}/bin/feh ${pkgs.bash}/bin/bash ${./oxwm-wallpaper.sh} || true
   '';
 

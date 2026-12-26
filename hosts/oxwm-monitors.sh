@@ -6,13 +6,14 @@
 # in an oxwm autostart/keybinding.
 set -uo pipefail
 
-# Physical left-to-right order on pc (connector names from `xrandr --query`):
-#   HDMI-1-2 = left   (PL2280H)
-#   HDMI-1   = middle (PL2480H)
-#   DP-1-2   = right  (PL2280H)
-# The two GPUs + AutoBindGPU do not give a reliable left-to-right order, so pin
-# it here. This is X11/oxwm only; niri/Wayland is configured separately.
-MONITOR_ORDER=(HDMI-1-2 HDMI-1 DP-1-2)
+# Physical left-to-right order on pc. Connector names (HDMI-1, DP-1-2, ...)
+# are NOT stable across reboots on this two-GPU setup, so match by EDID
+# monitor name/serial instead. This is X11/oxwm only; niri/Wayland is separate.
+MONITOR_ORDER_EDID=(
+    "PL2280H:11171V8800383"  # left
+    "PL2480H:11261V6601049"  # middle
+    "PL2280H:11171V8B00792"  # right
+)
 
 log() {
     printf 'oxwm-monitors: %s\n' "$*" >&2
@@ -77,38 +78,62 @@ contains() {
     return 1
 }
 
+# Print "output<TAB>NAME:SERIAL" for each connected output using EDID.
+edid_ids() {
+    $XRANDR --prop --verbose 2>/dev/null | "${PYTHON3:-python3}" -c '
+import sys, binascii
+out = None
+edid = []
+def emit(out, lines):
+    if not out or not lines: return
+    b = binascii.unhexlify("".join(lines))
+    name = serial = ""
+    for off in (54, 72, 90, 108):
+        if off + 18 > len(b): break
+        d = b[off:off+18]
+        if d[0] == 0 and d[1] == 0 and d[3] in (0xff, 0xfc):
+            val = d[5:18].split(b"\n")[0].split(b"\x00")[0].decode("ascii", "ignore").strip()
+            if d[3] == 0xff: serial = val
+            if d[3] == 0xfc: name = val
+    if name or serial:
+        print(out + "\t" + name + ":" + serial)
+for line in sys.stdin:
+    if line and not line[0].isspace():
+        emit(out, edid)
+        parts = line.split()
+        out = parts[0] if len(parts) > 1 and parts[1] == "connected" else None
+        edid = []
+    elif out and "\t\t" in line:
+        s = line.strip()
+        if len(s) == 32 and all(c in "0123456789abcdefABCDEF" for c in s):
+            edid.append(s)
+emit(out, edid)
+' 2>/dev/null || true
+}
+
+declare -A output_by_id=()
+while IFS=$'\t' read -r out id; do
+    [[ -n "$out" && -n "$id" ]] || continue
+    output_by_id["$id"]="$out"
+done < <(edid_ids)
+
 declare -A seen=()
 ordered=()
-if ((${#MONITOR_ORDER[@]} > 0)); then
-    # Start with the pinned physical order, then append any other connected outputs.
-    for name in "${MONITOR_ORDER[@]}"; do
-        if contains "$name" "${outputs[@]}" && [[ -z "${seen[$name]:-}" ]]; then
-            ordered+=("$name")
-            seen["$name"]=1
-        fi
-    done
-    log "using physical order: ${ordered[*]}"
-else
-    current_primary="$(awk '$2 == "connected" && / primary/ {print $1; exit}' <<<"$query")"
-    preferred=(HDMI-A-1 HDMI-1 HDMI-A-3 HDMI-3 DP-1 DP-2 DP-3 HDMI-A-2 HDMI-2 eDP-1 eDP)
-    if [[ -n "$current_primary" ]] && contains "$current_primary" "${outputs[@]}"; then
-        ordered+=("$current_primary")
-        seen["$current_primary"]=1
+for want in "${MONITOR_ORDER_EDID[@]}"; do
+    out="${output_by_id[$want]:-}"
+    if [[ -n "$out" ]] && contains "$out" "${outputs[@]}" && [[ -z "${seen[$out]:-}" ]]; then
+        ordered+=("$out")
+        seen["$out"]=1
+        log "matched $want -> $out"
     fi
-    for name in "${preferred[@]}"; do
-        for output in "${outputs[@]}"; do
-            if [[ "$output" == "$name" && -z "${seen[$output]:-}" ]]; then
-                ordered+=("$output")
-                seen["$output"]=1
-            fi
-        done
-    done
-fi
+done
 
+# Append any connected output not matched by EDID (new/unknown monitor).
 while IFS= read -r output; do
     [[ -n "$output" && -z "${seen[$output]:-}" ]] || continue
     ordered+=("$output")
     seen["$output"]=1
+    log "appending unmatched output $output"
 done < <(printf '%s\n' "${outputs[@]}" | sort)
 
 previous=""
