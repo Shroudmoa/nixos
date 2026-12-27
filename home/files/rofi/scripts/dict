@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
 """Rofi script mode for Shroudmoa/deutsch (DE <-> EN dictionary).
 
-Enabled as a native rofi mode in ~/.config/rofi/config.rasi.
-Looks for a checkout of https://github.com/Shroudmoa/deutsch in $DEUTSCH_DIR,
-~/shroud/deutsch, ~/main/github/deutsch, ~/Desktop/project/main/deutsch
-or ~/deutsch, and queries its JSON data through app.py --json.
+Enabled as a native rofi mode in ~/.config/rofi/config.rasi and opened with
+`-theme dict.rasi`. Looks for a checkout of https://github.com/Shroudmoa/deutsch
+in $DEUTSCH_DIR, ~/shroud/deutsch, ~/main/github/deutsch,
+~/Desktop/project/main/deutsch or ~/deutsch, and queries its JSON data through
+app.py --json.
 """
 
 from __future__ import annotations
@@ -14,9 +15,20 @@ import os
 import shlex
 import subprocess
 import sys
+import unicodedata
 from pathlib import Path
 
-CACHE = Path(os.environ.get("XDG_CACHE_HOME", Path.home() / ".cache")) / "rofi" / "deutsch-entries.json"
+for base in (
+    Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "rofi",
+    Path(__file__).resolve().parent.parent,
+):
+    if (base / "api_dict.py").is_file():
+        sys.path.insert(0, str(base))
+        break
+
+import api_dict as api  # noqa: E402
+
+CACHE = api.cache_path("deutsch-entries.json")
 CANDIDATES = (
     "shroud/deutsch",
     "main/github/deutsch",
@@ -36,28 +48,6 @@ def find_deutsch() -> Path | None:
         if (root / "app.py").is_file() and (root / "data").is_dir():
             return root
     return None
-
-
-def header(**options: str) -> None:
-    for key, value in options.items():
-        print(f"\0{key}\x1f{value}")
-
-
-def row(text: str, *, info: str | None = None, meta: str | None = None,
-        nonselectable: bool = False, permanent: bool = False) -> None:
-    line = " ".join(str(text).splitlines()).strip()
-    extras: list[tuple[str, str]] = []
-    if info is not None:
-        extras.append(("info", info))
-    if meta is not None:
-        extras.append(("meta", meta))
-    if nonselectable:
-        extras.append(("nonselectable", "true"))
-    if permanent:
-        extras.append(("permanent", "true"))
-    for key, value in extras:
-        line += f"\0{key}\x1f{' '.join(str(value).splitlines())}"
-    print(line)
 
 
 def load_entries(root: Path) -> list[dict]:
@@ -100,30 +90,94 @@ def primary_copy(entry: dict) -> str:
     return str(entry.get("lemma", ""))
 
 
-def show_list(entries: list[dict]) -> None:
-    header(prompt="dict")
+def search_terms(entry: dict) -> list[str]:
+    terms = [str(entry.get("lemma", "")),
+             *[str(t) for t in (entry.get("translations") or [])],
+             *[str(s) for s in (entry.get("synonyms") or [])]]
+    for meaning in entry.get("meanings") or []:
+        for field in ("definition", "definition_en"):
+            if meaning.get(field):
+                terms.append(str(meaning[field]))
+    return terms
+
+
+def norm(text: str) -> str:
+    return unicodedata.normalize("NFKD", text.casefold())
+
+
+def show_list(entries: list[dict], message: str | None = None) -> None:
+    api.header(
+        prompt="dict",
+        message=message or f"{len(entries)} DE/EN entries · Ctrl+j/k move · Enter select",
+    )
+    if not entries:
+        api.row("No matching entries", nonselectable=True)
+        return
     for entry in entries:
         lang = str(entry.get("lang", "?")).upper()
         lemma = str(entry.get("lemma", ""))
         translation = gloss(entry)
         label = f"{lang} · {lemma} — {translation}" if translation else f"{lang} · {lemma}"
-        terms = [lemma, *[str(t) for t in (entry.get("translations") or [])],
-                 *[str(s) for s in (entry.get("synonyms") or [])]]
-        for meaning in entry.get("meanings") or []:
-            for field in ("definition", "definition_en"):
-                if meaning.get(field):
-                    terms.append(str(meaning[field]))
-        row(label, info=f"entry:{entry.get('id', '')}", meta=" ".join(terms)[:600])
+        api.row(label, info=f"entry:{entry.get('id', '')}",
+                meta=" ".join(search_terms(entry))[:600])
+
+
+def format_detail(entry: dict) -> str:
+    """Build a wrapped pango message with the full entry (listview rows ellipsize)."""
+    tags = [str(entry.get("lang", "")).upper(), str(entry.get("type", "")),
+            str(entry.get("level", "")), str(entry.get("frequency", ""))]
+    tag_line = " · ".join(t for t in tags if t)
+    head = api.markup(entry.get("lemma", "dict"))
+    if tag_line:
+        head += f"  <i>[{api.markup(tag_line)}]</i>"
+    lines = [f"<b>{head}</b>"]
+
+    if entry.get("translations"):
+        lines.append("Translations: " + api.markup(", ".join(entry["translations"])))
+    if entry.get("synonyms"):
+        lines.append("Synonyms: " + api.markup(", ".join(entry["synonyms"][:12])))
+    if entry.get("antonyms"):
+        lines.append("Antonyms: " + api.markup(", ".join(entry["antonyms"][:12])))
+    for meaning in entry.get("meanings") or []:
+        for field, prefix in (("definition", "DE"), ("definition_en", "EN")):
+            if meaning.get(field):
+                lines.append(f"{prefix}: {api.markup(meaning[field])}")
+        for example in (meaning.get("examples") or [])[:2]:
+            lines.append(f"<i>e.g. {api.markup(example)}</i>")
+    if entry.get("forms"):
+        forms = entry["forms"]
+        if isinstance(forms, dict):
+            lines.append("Forms: " + api.markup(
+                ", ".join(f"{k}: {v}" for k, v in forms.items())))
+        elif isinstance(forms, list):
+            lines.append("Forms: " + api.markup(", ".join(str(f) for f in forms)))
+    if len(lines) == 1:
+        lines.append("⚠ No translations or definitions recorded for this entry")
+    return "&#10;".join(lines)
+
+
+def show_detail(entry: dict, message: str | None = None) -> None:
+    body = format_detail(entry)
+    if message:
+        body = f"<b>{api.markup(message)}</b>&#10;{body}"
+    api.header(
+        prompt=str(entry.get("lemma", "dict")),
+        message=body,
+        **{"no-custom": "true"},
+    )
+    api.row("📋 Copy translation", info=f"copy:{entry.get('id', '')}")
+    api.row("📖 Open in deutsch TUI", info=f"tui:{entry.get('lemma', '')}")
+    api.row("← Back", info="back")
+
+
+def show_error(message: str, *, retry: bool = False) -> None:
+    api.header(prompt="dict", message=message)
+    if retry:
+        api.row("🔄 Retry", info="reload")
 
 
 def copy_to_clipboard(text: str) -> None:
-    if os.environ.get("WAYLAND_DISPLAY"):
-        cmd = ["wl-copy"]
-    elif os.environ.get("DISPLAY"):
-        cmd = ["xclip", "-selection", "clipboard"]
-    else:
-        return
-    subprocess.run(cmd, input=text.encode("utf-8"), check=False)
+    api.copy_to_clipboard(text)
 
 
 def open_tui(lemma: str, root: Path) -> None:
@@ -140,77 +194,83 @@ def open_tui(lemma: str, root: Path) -> None:
     )
 
 
-def show_detail(entry: dict) -> None:
-    header(prompt=str(entry.get("lemma", "dict")), **{"no-custom": "true"})
-    row("📋 Copy translation", info=f"copy:{entry.get('id', '')}")
-    row("📖 Open in deutsch TUI", info=f"tui:{entry.get('lemma', '')}")
-    row("← Back", info="back")
-
-    tags = [str(entry.get("lang", "")).upper(), str(entry.get("type", "")),
-            str(entry.get("level", "")), str(entry.get("frequency", ""))]
-    row(" · ".join(t for t in tags if t), nonselectable=True)
-    if entry.get("translations"):
-        row("Translations: " + ", ".join(entry["translations"]), nonselectable=True)
-    if entry.get("synonyms"):
-        row("Synonyms: " + ", ".join(entry["synonyms"][:12]), nonselectable=True)
-    if entry.get("antonyms"):
-        row("Antonyms: " + ", ".join(entry["antonyms"][:12]), nonselectable=True)
-    for meaning in entry.get("meanings") or []:
-        for field, prefix in (("definition", "DE"), ("definition_en", "EN")):
-            if meaning.get(field):
-                row(f"{prefix}: {meaning[field]}", nonselectable=True)
-        for example in (meaning.get("examples") or [])[:2]:
-            row(f"e.g. {example}", nonselectable=True)
-    if entry.get("forms"):
-        forms = entry["forms"]
-        if isinstance(forms, dict):
-            row("Forms: " + ", ".join(f"{k}: {v}" for k, v in forms.items()), nonselectable=True)
-        elif isinstance(forms, list):
-            row("Forms: " + ", ".join(str(f) for f in forms), nonselectable=True)
-
-
 def main() -> int:
-    retv = int(os.environ.get("ROFI_RETV", "0"))
+    retv = api.retv()
     root = find_deutsch()
     if root is None:
-        header(prompt="dict")
-        row("Shroudmoa/deutsch not found — clone it or set DEUTSCH_DIR",
-            nonselectable=True, permanent=True)
+        show_error("⚠ Shroudmoa/deutsch not found — clone it or set DEUTSCH_DIR")
+        api.row("~/shroud/deutsch, ~/main/github/deutsch, ~/Desktop/project/main/deutsch, ~/deutsch",
+                nonselectable=True)
         return 0
 
     if retv == 0:
         try:
             entries = load_entries(root)
-        except (OSError, ValueError, subprocess.CalledProcessError):
-            header(prompt="dict")
-            row("Failed to load deutsch data", nonselectable=True, permanent=True)
+        except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+            detail = str(exc).strip()[:160] or "unknown error"
+            show_error(f"⚠ Failed to load deutsch data: {detail}", retry=True)
             return 0
         show_list(entries)
         return 0
 
-    if retv != 1:
+    if retv == 1:
+        info = api.env_info()
+        kind, _, value = info.partition(":")
+        try:
+            entries = cached_entries(root)
+        except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+            show_error(f"⚠ Failed to load deutsch data: {str(exc).strip()[:160]}",
+                       retry=True)
+            return 0
+        by_id = {str(e.get("id", "")): e for e in entries}
+
+        if kind == "reload":
+            try:
+                show_list(load_entries(root))
+            except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+                show_error(f"⚠ Failed to load deutsch data: {str(exc).strip()[:160]}",
+                           retry=True)
+            return 0
+        if kind == "entry":
+            entry = by_id.get(value)
+            if entry:
+                show_detail(entry)
+            return 0
+        if kind == "copy":
+            entry = by_id.get(value)
+            if entry:
+                copy_to_clipboard(primary_copy(entry))
+                show_detail(entry, message="📋 Copied translation")
+            return 0
+        if kind == "tui":
+            open_tui(value, root)
+            return 0
+        if kind == "back":
+            show_list(entries)
         return 0
 
-    info = os.environ.get("ROFI_INFO", "")
-    kind, _, value = info.partition(":")
-    entries = cached_entries(root)
-    by_id = {str(e.get("id", "")): e for e in entries}
+    if retv == 2:
+        query = api.env_input().strip()
+        try:
+            entries = cached_entries(root)
+        except (OSError, ValueError, subprocess.CalledProcessError) as exc:
+            show_error(f"⚠ Failed to load deutsch data: {str(exc).strip()[:160]}",
+                       retry=True)
+            return 0
+        if not query:
+            show_list(entries)
+            return 0
+        needle = norm(query)
+        matches = [e for e in entries
+                   if any(needle in norm(t) for t in search_terms(e))]
+        if len(matches) == 1:
+            show_detail(matches[0])
+        elif matches:
+            show_list(matches, message=f"{len(matches)} entries matching '{query}'")
+        else:
+            show_list(entries, message=f"⚠ No entry found for '{query}'")
+        return 0
 
-    if kind == "entry":
-        entry = by_id.get(value)
-        if entry:
-            show_detail(entry)
-        return 0
-    if kind == "copy":
-        entry = by_id.get(value)
-        if entry:
-            copy_to_clipboard(primary_copy(entry))
-        return 0
-    if kind == "tui":
-        open_tui(value, root)
-        return 0
-    if kind == "back":
-        show_list(entries)
     return 0
 
 

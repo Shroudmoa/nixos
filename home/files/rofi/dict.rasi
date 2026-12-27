@@ -1,0 +1,40 @@
+// Roomy theme for the dictionary modes (`dict`, `dictapi`).
+// Full entries live in the wrapped message box, with a few short action rows.
+@import "config.rasi"
+
+* {
+    font:             "GoMono Nerd Font 19";
+}
+
+window {
+    width:            1000px;
+    background-color: @bg0;
+}
+
+inputbar {
+    padding:          4px 14px;
+}
+
+message {
+    background-color: @bg2;
+    padding:          16px 18px;
+    margin:           0 0 8px 0;
+}
+
+textbox {
+    text-color:       @fg0;
+}
+
+listview {
+    lines:            6;
+    spacing:          6px;
+}
+
+element {
+    padding:          8px 12px;
+    spacing:          8px;
+}
+
+scrollbar {
+    width:            6px;
+}

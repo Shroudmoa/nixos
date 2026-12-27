@@ -1,0 +1,16 @@
+*.in
+*.m4
+ar-lib
+*.cache
+.clangd
+compile
+depcomp
+install-sh
+ltmain.sh
+m4
+missing
+configure
+build/
+compile_commands.json
+.vscode
+*.code-workspace

@@ -319,9 +319,8 @@ binds {
     Mod+L     { focus-column-right; }
     Mod+Shift+V { spawn-sh "dms ipc call clipboard toggle"; }
     Mod+Alt+V hotkey-overlay-title="Clipboard History: rofi" { spawn-sh "rofi -show clipboard"; }
-    Mod+Shift+W hotkey-overlay-title="Dictionary: rofi (deutsch)" { spawn-sh "rofi -show dict"; }
-    Mod+E hotkey-overlay-title="Dictionary API: rofi (dictionaryapi.dev)" { spawn-sh "rofi -show dictapi"; }
-    Mod+Alt+T hotkey-overlay-title="Dictionary API: rofi (tapdict)" { spawn-sh "rofi -show tapdict"; }
+    Mod+Shift+W hotkey-overlay-title="Dictionary: rofi (deutsch)" { spawn-sh "rofi -show dict -theme ~/.config/rofi/dict.rasi"; }
+    Mod+E hotkey-overlay-title="Dictionary API: rofi (dictionaryapi.dev)" { spawn-sh "rofi -show dictapi -theme ~/.config/rofi/dict.rasi"; }
 
     Mod+Ctrl+Left  { move-column-left; }
     Mod+Ctrl+Down  { move-window-down; }

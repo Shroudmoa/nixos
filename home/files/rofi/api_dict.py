@@ -7,9 +7,11 @@ XDG_CONFIG_HOME/rofi.
 
 from __future__ import annotations
 
+import html
 import json
 import os
 import subprocess
+import sys
 import urllib.error
 import urllib.parse
 import urllib.request
@@ -73,6 +75,11 @@ def clean(text: Any) -> str:
     return " ".join(str(text or "").split())
 
 
+def markup(text: Any) -> str:
+    """Escape text for rofi's pango message box, keeping line breaks."""
+    return html.escape(str(text or ""), quote=False).replace("\n", "&#10;")
+
+
 def header(**options: str) -> None:
     for key, value in options.items():
         print(f"\0{key}\x1f{clean(value)}")
@@ -117,7 +124,9 @@ def env_data() -> str:
 
 
 def env_input() -> str:
-    return os.environ.get("ROFI_INPUT", "")
+    # In rofi script mode the typed input arrives as argv[1]; ROFI_INPUT is
+    # only set by dmenu mode.
+    return os.environ.get("ROFI_INPUT", "") or " ".join(sys.argv[1:])
 
 
 def copy_to_clipboard(text: str) -> None:
