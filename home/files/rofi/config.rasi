@@ -1,11 +1,14 @@
 configuration {
-    modes:              "drun,clipboard,dict,dictapi";
+    modes:              "drun,clipboard,dictapi";
     show-icons:         true;
     terminal:           "kitty";
     drun-match-fields:  "name";
     normalize-match:    true;
 
-    // Vim-ish navigation: Ctrl+j/k (or n/p) move, Enter accepts.
+    // Vim-ish navigation: Ctrl+j/k, Ctrl+n/p or Shift+Tab move, Enter accepts.
+    // ISO_Left_Tab (Shift+Tab) is also rofi's default kb-element-prev, so unset
+    // that first or rofi aborts startup with a duplicate-binding error dialog.
+    kb-element-prev:    "";
     kb-row-up:          "Up,Control+p,Control+k,ISO_Left_Tab";
     kb-row-down:        "Down,Control+n,Control+j";
     kb-accept-entry:    "Return,KP_Enter,Control+m";

@@ -1,3 +1,0 @@
-#!/usr/bin/env bash
-# Backwards-compatible entry point: rofi's native clipboard mode now does the work.
-exec rofi -show clipboard "$@"

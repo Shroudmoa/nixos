@@ -11,14 +11,16 @@ paste_entry() {
         rm -f "$tmp"
         return 0
     fi
+    # wl-copy/xclip fork to own the selection; redirect stdio so rofi sees
+    # EOF on the script's stdout pipe instead of hanging.
     if [ -n "${WAYLAND_DISPLAY:-}" ]; then
-        wl-copy < "$tmp"
+        wl-copy < "$tmp" >/dev/null 2>&1
     elif [ -n "${DISPLAY:-}" ]; then
         LC_ALL=C IFS= read -r -N 8 magic < "$tmp" || true
         if [ "$magic" = $'\x89PNG\r\n\x1a\n' ]; then
-            xclip -selection clipboard -t image/png -i "$tmp"
+            xclip -selection clipboard -t image/png -i "$tmp" >/dev/null 2>&1
         else
-            xclip -selection clipboard -t UTF8_STRING -i "$tmp"
+            xclip -selection clipboard -t UTF8_STRING -i "$tmp" >/dev/null 2>&1
         fi
     fi
     rm -f "$tmp"

@@ -1,4 +1,2 @@
 # Keep LF shebangs on rofi executables even with core.autocrlf=true.
-home/files/rofi/clipboard-menu text eol=lf
-home/files/rofi/api_dict.py text eol=lf
 home/files/rofi/scripts/* text eol=lf

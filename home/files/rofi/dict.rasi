@@ -1,4 +1,4 @@
-// Roomy theme for the dictionary modes (`dict`, `dictapi`).
+// Roomy theme for the dictionary mode (`dictapi`).
 // Full entries live in the wrapped message box, with a few short action rows.
 @import "config.rasi"
 
