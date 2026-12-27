@@ -1,23 +1,84 @@
-/* ---- 💫 https://github.com/JaKooLit 💫 ---- */
-/* Ja KooLit - Default 
+configuration {
+    modes:              "drun";
+    show-icons:         true;
+    terminal:           "kitty";
+    drun-match-fields:  "name";
+}
 
-* All main themes or configs are located in ~/.config/rofi/themes/
-* If you want to edit the config, that is where you should edit NOT here 
+@theme "storm"
 
-* To load a new theme, manually edit the file path below or choose desired theme via rofi theme selector (choose via app menu)
+* {
+    background-color: transparent;
+    text-color:       @fg0;
+    font:             "GoMono Nerd Font 20";
+}
 
-* Alternative way to Load (preferred) own cooked by Ja 
-* SUPER CTRL R - Choose style & SUPER CTRL SHIFT R 
+window {
+    width:            500px;
+    background-color: @bg0;
+    border:           1px;
+    border-color:     @fg2;
+}
 
-* TIPS 
-* If you have edited a config, rename it with a unique name. During update, the contents of 
-* ~/.config/rofi/themes/ will be replaced. */
+mainbox {
+    children:         [ inputbar, message, listview ];
+    spacing:          0;
+}
 
-/* ---- Global Configuration Fonts ---- */
-@import "~/.config/rofi/0-shared-fonts.rasi"
+inputbar {
+    background-color: @bg0;
+    padding:          1px 10px;
+    margin:           0 0 12px 0;
+    children:         [ prompt, entry ];
+    spacing:          6px;
+}
 
-/* note: Main themes in ~/.config/rofi/themes */
-/* You can manually change here or you can use rofi theme selector SUPER SHIFT E */
+prompt {
+    text-color:       @accent;
+}
 
+entry {
+    text-color:       @fg0;
+    placeholder-color: @fg2;
+    cursor:           text;
+}
 
-@theme "~/.config/rofi/themes/KooL_style-4.rasi"
+listview {
+    lines:            5;
+    spacing:          4px;
+}
+
+scrollbar {
+    width:            4px;
+    handle-width:     4px;
+    background-color: @bg2;
+    handle-color:     @accent;
+}
+
+element {
+    padding:          8px 10px;
+    spacing:          8px;
+}
+
+element normal.urgent {
+    text-color:       @urgent;
+}
+
+element selected {
+    background-color: @fg1;
+    text-color:       @bg0;
+}
+
+element-icon {
+    size:             24px;
+}
+
+message {
+    background-color: @bg2;
+    padding:          8px 12px;
+    margin:           0 0 10px 0;
+}
+
+textbox {
+    text-color:       @fg2;
+}

@@ -1,0 +1,12 @@
+* {
+    bg0:     #111111;
+    bg2:     #302f4d;
+    fg0:     #d3c8f5;
+    fg1:     #8f82b8;
+    fg2:     #7b73a2;
+    magenta: #c099ff;
+    yellow:  #ffc777;
+
+    accent:  @magenta;
+    urgent:  @yellow;
+}

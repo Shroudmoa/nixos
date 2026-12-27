@@ -1,0 +1,5 @@
+@import "config.rasi"
+
+element-icon {
+    size: 0px;
+}
