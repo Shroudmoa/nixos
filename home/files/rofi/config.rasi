@@ -62,7 +62,7 @@ element {
 }
 
 element-text {
-    ellipsize:        end;
+    ellipsize:        true;
 }
 
 element normal.urgent {
