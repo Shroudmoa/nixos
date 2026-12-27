@@ -86,7 +86,7 @@ oxwm.key.bind({ modkey }, "B", oxwm.spawn({ "sh", "-c", "xdg-open https://github
 oxwm.key.bind({ modkey }, "M", oxwm.spawn({ "wpctl", "set-mute", "53", "toggle" }))
 
 -- Window management
-oxwm.key.bind({ modkey }, "Q", oxwm.client.kill())
+oxwm.key.bind({ modkey, "Shift" }, "Q", oxwm.client.kill())
 oxwm.key.bind({ modkey, "Shift" }, "F", oxwm.client.toggle_fullscreen())
 oxwm.key.bind({ modkey, "Shift" }, "Space", oxwm.client.toggle_floating())
 oxwm.key.bind({ modkey }, "J", oxwm.client.focus_stack(1))
@@ -131,6 +131,6 @@ oxwm.key.bind({}, "XF86MonBrightnessUp", oxwm.spawn({ "brightnessctl", "set", "+
 oxwm.key.bind({}, "XF86MonBrightnessDown", oxwm.spawn({ "brightnessctl", "set", "10%-" }))
 
 -- Window manager
-oxwm.key.bind({ modkey, "Shift" }, "Q", oxwm.quit())
+oxwm.key.bind({ modkey, "Shift", "Alt" }, "Q", oxwm.quit())
 oxwm.key.bind({ modkey, "Shift" }, "R", oxwm.restart())
 oxwm.key.bind({ modkey, "Shift" }, "S", oxwm.spawn({"sh", "-c", "maim -s | xclip -selection clipboard -t image/png"}))
