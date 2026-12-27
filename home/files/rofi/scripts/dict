@@ -61,6 +61,15 @@ def load_entries(root: Path) -> list[dict]:
     return entries
 
 
+def cache_is_fresh(root: Path) -> bool:
+    try:
+        cached = CACHE.stat().st_mtime
+        sources = [root / "app.py", *(root / "data").rglob("*.json")]
+        return all(p.stat().st_mtime <= cached for p in sources)
+    except OSError:
+        return False
+
+
 def cached_entries(root: Path) -> list[dict]:
     if CACHE.is_file():
         try:
@@ -205,7 +214,7 @@ def main() -> int:
 
     if retv == 0:
         try:
-            entries = load_entries(root)
+            entries = cached_entries(root) if cache_is_fresh(root) else load_entries(root)
         except (OSError, ValueError, subprocess.CalledProcessError) as exc:
             detail = str(exc).strip()[:160] or "unknown error"
             show_error(f"⚠ Failed to load deutsch data: {detail}", retry=True)

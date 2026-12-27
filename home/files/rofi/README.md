@@ -7,7 +7,7 @@ rebuild rather than touching `~/.config/rofi`.
 
 | File | Purpose |
 | --- | --- |
-| `config.rasi` | Main config + theme: `drun,clipboard,dict,dictapi,deutschapi`, `storm` palette, 620px window |
+| `config.rasi` | Main config + theme: only `drun` in `modes` (fast startup), `storm` palette, 620px window |
 | `storm.rasi` | Color variables loaded via `@theme "storm"` |
 | `dict.rasi` | Roomy dictionary theme: 1000px window, wrapped entries in the message box |
 | `api_dict.py` | Shared helpers for the Python script modes (not a mode itself) |
@@ -17,7 +17,9 @@ rebuild rather than touching `~/.config/rofi`.
 | `scripts/deutschapi` | Online German dictionary via [de.wiktionary.org](https://de.wiktionary.org) |
 
 Rofi 2.x auto-detects executables in `~/.config/rofi/scripts/`, so all four
-script modes are available to `-show` and mode cycling (`Ctrl+Tab`).
+script modes are available to `-show`. They are deliberately left out of
+`modes`: rofi runs every listed mode's script before the window appears, which
+added ~0.8s to every launch. The trade-off is no `Ctrl+Tab` cycling into them.
 
 ## Usage
 
@@ -54,6 +56,8 @@ row, and `🗑 Clear clipboard history` runs `cliphist wipe`.
 - **`dict`** (offline DE↔EN): reads the local `deutsch` data via
   `app.py --json --limit 0`, looked up in `$DEUTSCH_DIR`, `~/shroud/deutsch`,
   `~/main/github/deutsch`, `~/Desktop/project/main/deutsch` or `~/deutsch`.
+  `app.py` is only rerun when `app.py` or a `data/*.json` file is newer than
+  the cache (or via the reload row).
   Type to filter lemmas/translations; select a row for full details, copy the
   top translation, or open the entry in the `deutsch` TUI. Data is cached at
   `$XDG_CACHE_HOME/rofi/deutsch-entries.json`.

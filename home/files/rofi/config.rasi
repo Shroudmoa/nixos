@@ -1,5 +1,7 @@
 configuration {
-    modes:              "drun,clipboard,dict,dictapi,deutschapi";
+    // Only drun here: rofi runs every listed mode's script at startup (~0.8s
+    // for the Python dict modes). Script modes still open via `-show <mode>`.
+    modes:              "drun";
     show-icons:         true;
     terminal:           "kitty";
     drun-match-fields:  "name";
