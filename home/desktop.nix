@@ -128,6 +128,15 @@
     enable = true;
     setAsDefaultBrowser = true;
   };
+  # Remmina forces gtk-application-prefer-dark-theme from its own pref, which
+  # overrides settings.ini. The file is app-managed, so patch it in place.
+  home.activation.remminaDarkTheme = lib.hm.dag.entryAfter [ "writeBoundary" ] ''
+    pref="$HOME/.config/remmina/remmina.pref"
+    if [ -f "$pref" ]; then
+      run ${pkgs.gnused}/bin/sed -i 's/^dark_theme=.*/dark_theme=true/' "$pref"
+    fi
+  '';
+
   programs.onlyoffice = {
     enable = true;
     settings = {
@@ -175,6 +184,8 @@
     nwg-look
     nwg-displays
     xsettingsd
+    flat-remix-gtk
+    flat-remix-icon-theme
     wallust
     matugen
     xarchiver
@@ -256,5 +267,6 @@
     ffmpeg
     swaylock
     i3lock
+    claude-code
   ];
 }
