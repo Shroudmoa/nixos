@@ -1,26 +1,32 @@
 # rofi
 
-Minimal rofi setup: app launcher, clipboard history, and one dictionary mode.
-Managed by home-manager (`home/default.nix` copies `home/files/` into
-`~/.config/`), so edit here and rebuild rather than touching `~/.config/rofi`.
+Minimal rofi setup: app launcher, clipboard history, and three dictionary modes
+(offline DE↔EN plus online EN and DE). Managed by home-manager
+(`home/default.nix` copies `home/files/` into `~/.config/`), so edit here and
+rebuild rather than touching `~/.config/rofi`.
 
 | File | Purpose |
 | --- | --- |
-| `config.rasi` | Main config + theme: `drun,clipboard,dictapi`, `storm` palette, 620px window |
+| `config.rasi` | Main config + theme: `drun,clipboard,dict,dictapi,deutschapi`, `storm` palette, 620px window |
 | `storm.rasi` | Color variables loaded via `@theme "storm"` |
 | `dict.rasi` | Roomy dictionary theme: 1000px window, wrapped entries in the message box |
+| `api_dict.py` | Shared helpers for the Python script modes (not a mode itself) |
 | `scripts/clipboard` | `cliphist` clipboard history (paste, delete, wipe) |
-| `scripts/dictapi` | `dictionaryapi.dev` English dictionary mode |
+| `scripts/dict` | Offline DE↔EN dictionary backed by [Shroudmoa/deutsch](https://github.com/Shroudmoa/deutsch) |
+| `scripts/dictapi` | Online English dictionary via [dictionaryapi.dev](https://dictionaryapi.dev) |
+| `scripts/deutschapi` | Online German dictionary via [de.wiktionary.org](https://de.wiktionary.org) |
 
-Rofi 2.x auto-detects executables in `~/.config/rofi/scripts/`, so both script
-modes are available to `-show` and mode cycling (`Ctrl+Tab`).
+Rofi 2.x auto-detects executables in `~/.config/rofi/scripts/`, so all four
+script modes are available to `-show` and mode cycling (`Ctrl+Tab`).
 
 ## Usage
 
 ```sh
 rofi -show drun
 rofi -show clipboard
+rofi -show dict -theme ~/.config/rofi/dict.rasi
 rofi -show dictapi -theme ~/.config/rofi/dict.rasi
+rofi -show deutschapi -theme ~/.config/rofi/dict.rasi
 ```
 
 ### Navigation
@@ -43,15 +49,24 @@ with a duplicate-binding error dialog if a key is bound to two actions.
 (`wl-copy` on Wayland, `xclip` on X11); `Shift+Delete` deletes the selected
 row, and `🗑 Clear clipboard history` runs `cliphist wipe`.
 
-### Dictionary mode
+### Dictionary modes
 
-Queries [dictionaryapi.dev](https://dictionaryapi.dev) (`GET /api/v2/entries/en/<word>`,
-no API key). Type a word and press Enter: phonetic, numbered definitions,
-examples, synonyms and antonyms appear in the wrapped message box in one step.
-Action rows copy the first definition or the whole entry, start a new lookup,
-or revisit recent words. Lookups are cached at
-`$XDG_CACHE_HOME/rofi/dictapi-cache.json` (last 50 words) so past searches work
-offline.
+- **`dict`** (offline DE↔EN): reads the local `deutsch` data via
+  `app.py --json --limit 0`, looked up in `$DEUTSCH_DIR`, `~/shroud/deutsch`,
+  `~/main/github/deutsch`, `~/Desktop/project/main/deutsch` or `~/deutsch`.
+  Type to filter lemmas/translations; select a row for full details, copy the
+  top translation, or open the entry in the `deutsch` TUI. Data is cached at
+  `$XDG_CACHE_HOME/rofi/deutsch-entries.json`.
+- **`dictapi`** (online EN): queries
+  `GET /api/v2/entries/en/<word>` on [dictionaryapi.dev](https://dictionaryapi.dev)
+  (no API key). Type a word and press Enter: phonetic, numbered definitions,
+  examples, synonyms and antonyms appear in the wrapped message box in one step.
+  Cached at `$XDG_CACHE_HOME/rofi/dictapi-cache.json` (last 50 words).
+- **`deutschapi`** (online DE): queries the `de.wiktionary.org` MediaWiki
+  extracts API (`action=query&prop=extracts&explaintext=1`) for German
+  definitions, IPA, examples, synonyms, antonyms and etymology. Same one-step
+  UX, copy actions and a link to the full Wiktionary entry. Cached at
+  `$XDG_CACHE_HOME/rofi/deutschapi-cache.json` (last 50 words).
 
 ## Key bindings
 
@@ -59,10 +74,14 @@ offline.
 | --- | --- |
 | oxwm `Mod+D` | App launcher (`drun`) |
 | oxwm `Mod+V` / niri `Mod+Alt+V` | Clipboard history |
-| oxwm `Mod+E` / niri `Mod+E` | Dictionary (`dictapi`) |
+| oxwm `Mod+E` / niri `Mod+E` | English dictionary (`dictapi`) |
+| oxwm `Mod+G` / niri `Mod+G` | German online dictionary (`deutschapi`) |
+| oxwm `Mod+Shift+G` / niri `Mod+Shift+G` | Offline DE↔EN dictionary (`dict`) |
 | niri `Mod+D` | `fuzzel` |
 
 ## Needs
 
 `rofi` (2.x), `cliphist`, `wl-clipboard`, `xclip`, `kitty`, `python3`,
-`GoMono Nerd Font`, and network access to `api.dictionaryapi.dev`.
+`GoMono Nerd Font`, a checkout of `Shroudmoa/deutsch` (for `dict`), and
+network access to `api.dictionaryapi.dev` and `de.wiktionary.org` (for the
+online modes).

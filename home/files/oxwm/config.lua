@@ -80,6 +80,8 @@ oxwm.key.bind({ modkey }, "Return", oxwm.spawn_terminal())
 oxwm.key.bind({ modkey }, "D", oxwm.spawn({ "sh", "-c", "rofi -show drun" }))
 oxwm.key.bind({ modkey }, "V", oxwm.spawn({ "sh", "-c", "rofi -show clipboard" }))
 oxwm.key.bind({ modkey }, "E", oxwm.spawn({ "sh", "-c", "rofi -show dictapi -theme ~/.config/rofi/dict.rasi" }))
+oxwm.key.bind({ modkey }, "G", oxwm.spawn({ "sh", "-c", "rofi -show deutschapi -theme ~/.config/rofi/dict.rasi" }))
+oxwm.key.bind({ modkey, "Shift" }, "G", oxwm.spawn({ "sh", "-c", "rofi -show dict -theme ~/.config/rofi/dict.rasi" }))
 oxwm.key.bind({ modkey }, "B", oxwm.spawn({ "sh", "-c", "xdg-open https://github.com" }))
 oxwm.key.bind({ modkey }, "M", oxwm.spawn({ "wpctl", "set-mute", "53", "toggle" }))
 

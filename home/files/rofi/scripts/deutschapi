@@ -1,0 +1,296 @@
+#!/usr/bin/env python3
+"""Rofi script mode for German entries on de.wiktionary.org.
+
+Enabled as a native rofi mode in ~/.config/rofi/config.rasi and opened with
+`-theme dict.rasi` so the full entry is readable in one step: type a word and
+press Enter. Lookups are cached at $XDG_CACHE_HOME/rofi/deutschapi-cache.json.
+"""
+
+from __future__ import annotations
+
+import os
+import re
+import subprocess
+import sys
+import urllib.error
+import urllib.parse
+from pathlib import Path
+
+for base in (
+    Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "rofi",
+    Path(__file__).resolve().parent.parent,
+):
+    if (base / "api_dict.py").is_file():
+        sys.path.insert(0, str(base))
+        break
+
+import api_dict as api  # noqa: E402
+
+CACHE = api.cache_path("deutschapi-cache.json")
+API = "https://de.wiktionary.org/w/api.php"
+ENTRY_URL = "https://de.wiktionary.org/wiki/"
+MAX_DEFS = 10
+MAX_EXAMPLES = 3
+M = api.markup
+
+SECTIONS = {
+    "Bedeutungen", "Synonyme", "Gegenwörter", "Sinnverwandte Wörter",
+    "Beispiele", "Herkunft", "Aussprache", "Worttrennung",
+}
+SUBLABEL = re.compile(r"^\[[\d,\s–-]+\]\s*")
+IPA = re.compile(r"IPA:\s*(\[[^\]]+\])")
+LANG_HEADER = re.compile(r"^[^:]{1,40} \([A-ZÄÖÜ][a-zäöüß]+\)$")
+
+
+def parse_extract(extract: str, query: str) -> dict | None:
+    lines = [line.strip() for line in extract.splitlines()]
+
+    # The German part starts at "<word> (Deutsch)" and ends at the next
+    # language head or the translations/sources tail.
+    start = 0
+    word = query
+    for i, line in enumerate(lines):
+        if line.endswith(" (Deutsch)") and len(line) < 60:
+            start = i + 1
+            word = line[: -len(" (Deutsch)")]
+            break
+
+    body: list[str] = []
+    for line in lines[start:]:
+        if line == "Übersetzungen" or (LANG_HEADER.match(line) and len(line) < 60):
+            break
+        body.append(line)
+
+    wanted = {s + ":" for s in SECTIONS}
+    section: str | None = None
+    parts: dict[str, list[str]] = {}
+    pos = ""
+    for i, line in enumerate(body):
+        if not line:
+            continue
+        if not pos and not line.endswith(":") and not SUBLABEL.match(line):
+            pos = line
+        if line in wanted:
+            section = line[:-1]
+            parts.setdefault(section, [])
+            continue
+        if line.endswith(":") and len(line) < 60:
+            # Sublabels inside a section ("intransitiv:", "mit Dativ:")
+            # precede numbered entries; real section boundaries do not.
+            nxt = next((x for x in body[i + 1:] if x), "")
+            if section is None or not SUBLABEL.match(nxt):
+                section = None
+            continue
+        if section is not None:
+            parts[section].append(SUBLABEL.sub("", line).strip())
+
+    def clean_list(name: str) -> list[str]:
+        out: list[str] = []
+        for item in parts.get(name, []):
+            item = " ".join(item.split())
+            if item and item not in out:
+                out.append(item)
+        return out
+
+    definitions = clean_list("Bedeutungen")
+    if not definitions:
+        return None
+    ipa_match = IPA.search(" ".join(parts.get("Aussprache", [])))
+    return {
+        "query": query,
+        "word": word,
+        "pos": pos,
+        "ipa": ipa_match.group(1) if ipa_match else "",
+        "definitions": definitions,
+        "synonyms": clean_list("Synonyme") + clean_list("Sinnverwandte Wörter"),
+        "antonyms": clean_list("Gegenwörter"),
+        "examples": clean_list("Beispiele"),
+        "origin": clean_list("Herkunft")[0][:320] if parts.get("Herkunft") else "",
+        "syllables": clean_list("Worttrennung")[0][:160] if parts.get("Worttrennung") else "",
+        "url": ENTRY_URL + urllib.parse.quote(word.replace(" ", "_"), safe=""),
+    }
+
+
+def lookup(store: dict, word: str, *, force: bool = False) -> tuple[dict | None, str]:
+    key = word.casefold()
+    if not force and key in store and isinstance(store[key], dict):
+        return store[key], ""
+    params = urllib.parse.urlencode({
+        "action": "query", "prop": "extracts", "explaintext": "1",
+        "exsectionformat": "plain", "redirects": "1", "formatversion": "2",
+        "format": "json", "titles": word,
+    })
+    try:
+        payload = api.fetch_json(f"{API}?{params}")
+        page = payload["query"]["pages"][0]
+    except (KeyError, IndexError, TypeError) as exc:
+        return None, f"Bad API response: {exc}"
+    except Exception as exc:
+        return None, api.error_text(exc)
+    if page.get("missing"):
+        return None, "No German entries found"
+    entry = parse_extract(page.get("extract", ""), word)
+    if entry is None:
+        return None, "No definitions returned"
+    store[key] = entry
+    api.write_json(CACHE, api.keep_recent(store))
+    return entry, ""
+
+
+def unique_terms(terms: list[str], limit: int = 12) -> list[str]:
+    seen: set[str] = set()
+    out: list[str] = []
+    for term in terms:
+        key = term.casefold()
+        if key not in seen:
+            seen.add(key)
+            out.append(term)
+            if len(out) >= limit:
+                break
+    return out
+
+
+def format_result(entry: dict, *, rich: bool = True,
+                  cap: int = MAX_DEFS, example_cap: int = MAX_EXAMPLES) -> str:
+    head = M(entry["word"]) + (f"  {M(entry['ipa'])}" if entry["ipa"] else "")
+    if rich:
+        head = f"<b>{head}</b>"
+    lines = [head]
+
+    meta = " · ".join(t for t in (entry.get("pos"), entry.get("syllables")) if t)
+    if meta:
+        lines.append(f"<i>{M(meta)}</i>" if rich else meta)
+
+    for i, definition in enumerate(entry["definitions"][:cap], 1):
+        lines.append(f"{i}. {M(definition)}")
+
+    if len(entry["definitions"]) > cap:
+        lines.append(f"… +{len(entry['definitions']) - cap} more definitions (📋 Copy all)")
+
+    examples = entry.get("examples") or []
+    for example in examples[:example_cap]:
+        lines.append(f"<i>e.g. {M(example)}</i>" if rich else f"e.g. {example}")
+    if len(examples) > example_cap:
+        lines.append(f"… +{len(examples) - example_cap} more examples (📋 Copy all)")
+
+    synonyms = unique_terms(entry.get("synonyms") or [])
+    antonyms = unique_terms(entry.get("antonyms") or [])
+    if synonyms:
+        lines.append(f"Synonyms: {M(', '.join(synonyms))}" if rich
+                     else "Synonyms: " + ", ".join(synonyms))
+    if antonyms:
+        lines.append(f"Antonyms: {M(', '.join(antonyms))}" if rich
+                     else "Antonyms: " + ", ".join(antonyms))
+    if entry.get("origin"):
+        lines.append(f"Origin: {M(entry['origin'])}" if rich
+                     else "Origin: " + entry["origin"])
+    return "&#10;".join(lines)
+
+
+def show_home(store: dict, message: str | None = None) -> None:
+    api.header(
+        prompt="deutschapi",
+        data="",
+        message=message or "<b>de.wiktionary.org</b>&#10;Type a German word + Enter to look it up",
+    )
+    recent = api.recent_queries(store, limit=6)
+    if not recent:
+        api.row("No recent lookups yet", nonselectable=True)
+    for key in recent:
+        entry = store[key]
+        query = entry.get("query", key) if isinstance(entry, dict) else key
+        count = len(entry.get("definitions", [])) if isinstance(entry, dict) else 0
+        api.row(f"🔍 {query} ({count} defs)", info=f"lookup:{query}",
+                meta=f"{query} {count} definitions")
+
+
+def show_results(entry: dict, note: str | None = None) -> None:
+    body = format_result(entry)
+    if note:
+        body = f"<b>{M(note)}</b>&#10;{body}"
+    api.header(prompt="deutschapi", data=entry["query"], message=body)
+    api.row("📋 Copy definition", info="copy_def:0")
+    api.row("📋 Copy all", info="copy_all")
+    api.row("🌐 Open on Wiktionary", info="open")
+    api.row("🔍 New lookup", info="new")
+    api.row("← Recent lookups", info="home")
+
+
+def show_error(query: str, err: str) -> None:
+    api.header(
+        prompt="deutschapi",
+        data=query,
+        message=f"<b>⚠ {M(query)}</b>&#10;{M(err)}",
+    )
+    api.row("🔄 Retry", info=f"retry:{query}")
+    api.row("🔍 New lookup", info="new")
+    api.row("← Recent lookups", info="home")
+
+
+def open_url(url: str) -> None:
+    subprocess.Popen(
+        ["xdg-open", url], start_new_session=True,
+        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+    )
+
+
+def do_lookup(store: dict, word: str, *, force: bool = False) -> None:
+    entry, err = lookup(store, word, force=force)
+    if err:
+        show_error(word, err)
+    else:
+        show_results(entry)
+
+
+def main() -> None:
+    store = api.read_json(CACHE, {})
+    if not isinstance(store, dict):
+        store = {}
+    event = api.retv()
+
+    if event == 0:
+        show_home(store)
+
+    elif event == 2:
+        word = api.env_input().strip()
+        if word:
+            do_lookup(store, word)
+        else:
+            show_home(store)
+
+    elif event == 1:
+        kind, _, value = api.env_info().partition(":")
+        query = api.env_data()
+        entry = store.get(query.casefold())
+        if kind in ("lookup", "retry") and value.strip():
+            do_lookup(store, value.strip(), force=(kind == "retry"))
+        elif kind in ("copy_def", "copy_all", "open"):
+            if not isinstance(entry, dict):
+                show_home(store)
+                return
+            if kind == "open":
+                open_url(entry["url"])
+                show_results(entry, note="🌐 Opened on Wiktionary")
+            elif kind == "copy_def":
+                try:
+                    text = entry["definitions"][int(value)]
+                except (ValueError, IndexError):
+                    text = entry["definitions"][0]
+                api.copy_to_clipboard(text)
+                show_results(entry, note="📋 Copied definition")
+            else:
+                text = format_result(entry, rich=False,
+                                     cap=len(entry["definitions"]),
+                                     example_cap=len(entry["examples"]))
+                text = text.replace("&#10;", "\n") + "\n" + entry["url"]
+                api.copy_to_clipboard(text)
+                show_results(entry, note="📋 Copied full entry")
+        elif kind in ("new", "home"):
+            show_home(store)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except BrokenPipeError:
+        os._exit(0)

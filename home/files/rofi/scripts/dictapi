@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Rofi script mode for dictionaryapi.dev (English dictionary).
+"""Rofi script mode for the free dictionaryapi.dev English dictionary API.
 
 Enabled as a native rofi mode in ~/.config/rofi/config.rasi and opened with
 `-theme dict.rasi` so the full entry is readable in one step: type a word and
@@ -9,132 +9,32 @@ $XDG_CACHE_HOME/rofi/dictapi-cache.json.
 
 from __future__ import annotations
 
-import html
-import json
 import os
-import subprocess
 import sys
 import urllib.error
 import urllib.parse
-import urllib.request
 from pathlib import Path
-from typing import Any
 
-CACHE = Path(os.environ.get("XDG_CACHE_HOME") or Path.home() / ".cache") / "rofi" / "dictapi-cache.json"
+for base in (
+    Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "rofi",
+    Path(__file__).resolve().parent.parent,
+):
+    if (base / "api_dict.py").is_file():
+        sys.path.insert(0, str(base))
+        break
+
+import api_dict as api  # noqa: E402
+
+CACHE = api.cache_path("dictapi-cache.json")
 API = "https://api.dictionaryapi.dev/api/v2/entries/en/"
-TIMEOUT = 6.0
-USER_AGENT = "rofi-dict/1.0"
 MAX_DEFS = 10
 MAX_EXAMPLES = 5
+M = api.markup
 
 
-def clean(text: Any) -> str:
-    return " ".join(str(text or "").split())
-
-
-def markup(text: Any) -> str:
-    """Escape text for rofi's pango message box, keeping line breaks."""
-    return html.escape(str(text or ""), quote=False).replace("\n", "&#10;")
-
-
-M = markup
-
-
-def read_store() -> dict:
-    try:
-        store = json.loads(CACHE.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return {}
+def load_store() -> dict:
+    store = api.read_json(CACHE, {})
     return store if isinstance(store, dict) else {}
-
-
-def write_store(store: dict) -> None:
-    recent = dict(list(store.items())[-50:])
-    try:
-        CACHE.parent.mkdir(parents=True, exist_ok=True)
-        CACHE.write_text(json.dumps(recent, ensure_ascii=False), encoding="utf-8")
-    except OSError:
-        pass
-
-
-def fetch_json(url: str) -> Any:
-    req = urllib.request.Request(
-        url,
-        headers={"User-Agent": USER_AGENT, "Accept": "application/json"},
-    )
-    with urllib.request.urlopen(req, timeout=TIMEOUT) as response:
-        return json.loads(response.read().decode("utf-8", errors="replace"))
-
-
-def error_text(exc: Exception) -> str:
-    if isinstance(exc, urllib.error.HTTPError):
-        if exc.code == 429:
-            return "Rate limited — try again shortly"
-        return f"API error {exc.code}"
-    if isinstance(exc, urllib.error.URLError):
-        return f"Network error: {exc.reason}"
-    if isinstance(exc, TimeoutError):
-        return "Request timed out"
-    if isinstance(exc, ValueError):
-        return f"Bad API response: {exc}"
-    return str(exc)
-
-
-def header(**options: str) -> None:
-    for key, value in options.items():
-        print(f"\0{key}\x1f{clean(value)}")
-
-
-def row(
-    text: str,
-    *,
-    info: str | None = None,
-    meta: str | None = None,
-    nonselectable: bool = False,
-) -> None:
-    line = clean(text)
-    extras: list[tuple[str, str]] = []
-    if info is not None:
-        extras.append(("info", info))
-    if meta is not None:
-        extras.append(("meta", meta))
-    if nonselectable:
-        extras.append(("nonselectable", "true"))
-    for key, value in extras:
-        line += f"\0{key}\x1f{clean(value)}"
-    print(line)
-
-
-def retv() -> int:
-    try:
-        return int(os.environ.get("ROFI_RETV", "0"))
-    except ValueError:
-        return 0
-
-
-def env(name: str) -> str:
-    return os.environ.get(name, "")
-
-
-def env_input() -> str:
-    # In rofi script mode the typed input arrives as argv[1]; ROFI_INPUT is
-    # only set by dmenu mode.
-    return env("ROFI_INPUT") or " ".join(sys.argv[1:])
-
-
-def copy_to_clipboard(text: str) -> None:
-    if env("WAYLAND_DISPLAY"):
-        cmd = ["wl-copy"]
-    elif env("DISPLAY"):
-        cmd = ["xclip", "-selection", "clipboard"]
-    else:
-        return
-    # wl-copy/xclip fork to own the selection; detach their stdio so rofi
-    # sees EOF on the script's stdout pipe instead of hanging.
-    subprocess.run(
-        cmd, input=text.encode("utf-8"), check=False,
-        stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
-    )
 
 
 def flatten(entries: list, query: str) -> list[dict]:
@@ -175,21 +75,22 @@ def lookup(store: dict, word: str, *, force: bool = False) -> tuple[list[dict] |
     key = word.lower()
     if not force and key in store and isinstance(store[key], dict):
         return store[key].get("items", []), ""
+    url = API + urllib.parse.quote(word, safe="")
     try:
-        payload = fetch_json(API + urllib.parse.quote(word, safe=""))
+        payload = api.fetch_json(url)
     except urllib.error.HTTPError as exc:
         if exc.code == 404:
             return [], "No English entries found"
-        return None, error_text(exc)
+        return None, api.error_text(exc)
     except Exception as exc:
-        return None, error_text(exc)
+        return None, api.error_text(exc)
     if not isinstance(payload, list):
         return None, "Unexpected API response"
     items = flatten(payload, word)
     if not items:
         return [], "No definitions returned"
     store[key] = {"query": word, "items": items}
-    write_store(store)
+    api.write_json(CACHE, api.keep_recent(store))
     return items, ""
 
 
@@ -238,20 +139,20 @@ def format_result(word: str, items: list[dict], *, rich: bool = True,
 
 
 def show_home(store: dict, message: str | None = None) -> None:
-    header(
+    api.header(
         prompt="dictapi",
         data="",
         message=message or "<b>dictionaryapi.dev</b>&#10;Type a word + Enter to look it up",
     )
-    recent = list(store.keys())[-6:][::-1]
+    recent = api.recent_queries(store, limit=6)
     if not recent:
-        row("No recent lookups yet", nonselectable=True)
+        api.row("No recent lookups yet", nonselectable=True)
     for key in recent:
         entry = store[key]
         query = entry.get("query", key) if isinstance(entry, dict) else key
         count = len(entry.get("items", [])) if isinstance(entry, dict) else 0
-        row(f"🔍 {query} ({count} defs)", info=f"lookup:{query}",
-            meta=f"{query} {count} definitions")
+        api.row(f"🔍 {query} ({count} defs)", info=f"lookup:{query}",
+                meta=f"{query} {count} definitions")
 
 
 def show_results(query: str, items: list[dict], note: str | None = None) -> None:
@@ -259,22 +160,22 @@ def show_results(query: str, items: list[dict], note: str | None = None) -> None
     body = format_result(word, items)
     if note:
         body = f"<b>{M(note)}</b>&#10;{body}"
-    header(prompt="dictapi", data=query, message=body)
-    row("📋 Copy definition", info="copy_def:0")
-    row("📋 Copy all", info="copy_all")
-    row("🔍 New lookup", info="new")
-    row("← Recent lookups", info="home")
+    api.header(prompt="dictapi", data=query, message=body)
+    api.row("📋 Copy definition", info="copy_def:0")
+    api.row("📋 Copy all", info="copy_all")
+    api.row("🔍 New lookup", info="new")
+    api.row("← Recent lookups", info="home")
 
 
 def show_error(query: str, err: str) -> None:
-    header(
+    api.header(
         prompt="dictapi",
         data=query,
         message=f"<b>⚠ {M(query)}</b>&#10;{M(err)}",
     )
-    row("🔄 Retry", info=f"retry:{query}")
-    row("🔍 New lookup", info="new")
-    row("← Recent lookups", info="home")
+    api.row("🔄 Retry", info=f"retry:{query}")
+    api.row("🔍 New lookup", info="new")
+    api.row("← Recent lookups", info="home")
 
 
 def do_lookup(store: dict, word: str, *, force: bool = False) -> None:
@@ -293,22 +194,22 @@ def get_items(store: dict, query: str) -> list[dict] | None:
 
 
 def main() -> None:
-    store = read_store()
-    event = retv()
+    store = load_store()
+    event = api.retv()
 
     if event == 0:
         show_home(store)
 
     elif event == 2:
-        word = env_input().strip()
+        word = api.env_input().strip()
         if word:
             do_lookup(store, word)
         else:
             show_home(store)
 
     elif event == 1:
-        kind, _, value = env("ROFI_INFO").partition(":")
-        query = env("ROFI_DATA")
+        kind, _, value = api.env_info().partition(":")
+        query = api.env_data()
         if kind in ("lookup", "retry") and value.strip():
             do_lookup(store, value.strip(), force=(kind == "retry"))
         elif kind in ("copy_def", "copy_all"):
@@ -329,7 +230,7 @@ def main() -> None:
                     cap=len(items), example_cap=len(items),
                 ).replace("&#10;", "\n")
                 note = "📋 Copied full entry"
-            copy_to_clipboard(text)
+            api.copy_to_clipboard(text)
             show_results(query, items, note=note)
         elif kind in ("new", "home"):
             show_home(store)
