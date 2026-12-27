@@ -19,6 +19,33 @@
     Install.WantedBy = [ "graphical-session.target" ];
   };
 
+  # Populate cliphist on Wayland for rofi's clipboard mode. X11/oxwm sessions
+  # have no Wayland clipboard to watch, so exit cleanly instead of looping.
+  systemd.user.services.cliphist = {
+    Unit = {
+      Description = "Clipboard history for Wayland (cliphist)";
+      BindsTo = [ "graphical-session.target" ];
+      PartOf = [ "graphical-session.target" ];
+      After = [ "graphical-session.target" ];
+      Requisite = [ "graphical-session.target" ];
+    };
+    Service = {
+      Type = "simple";
+      ExecStart = "${pkgs.writeShellScript "cliphist-watch" ''
+        if [ -z "''${WAYLAND_DISPLAY:-}" ]; then
+          exit 0
+        fi
+        ${pkgs.wl-clipboard}/bin/wl-paste --type text --watch ${pkgs.cliphist}/bin/cliphist store &
+        text=$!
+        ${pkgs.wl-clipboard}/bin/wl-paste --type image --watch ${pkgs.cliphist}/bin/cliphist store &
+        image=$!
+        wait "$text" "$image"
+      ''}";
+      Restart = "on-failure";
+    };
+    Install.WantedBy = [ "graphical-session.target" ];
+  };
+
   # DMS rewrites these files at runtime, so seed them on first activation
   # instead of symlinking read-only configs from the store.
   home.activation.seedRuntimeConfigs = lib.hm.dag.entryAfter [ "writeBoundary" ] ''

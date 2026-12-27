@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Rofi script mode: cliphist-backed clipboard history.
+# Enabled as a native rofi mode in ~/.config/rofi/config.rasi.
+set -uo pipefail
+
+paste_entry() {
+    local tmp magic
+    tmp=$(mktemp) || return 0
+    # cliphist decode accepts "<id>" or the full "<id>\t<preview>" line.
+    if ! cliphist decode <<< "$1" > "$tmp"; then
+        rm -f "$tmp"
+        return 0
+    fi
+    if [ -n "${WAYLAND_DISPLAY:-}" ]; then
+        wl-copy < "$tmp"
+    elif [ -n "${DISPLAY:-}" ]; then
+        LC_ALL=C IFS= read -r -N 8 magic < "$tmp" || true
+        if [ "$magic" = $'\x89PNG\r\n\x1a\n' ]; then
+            xclip -selection clipboard -t image/png -i "$tmp"
+        else
+            xclip -selection clipboard -t UTF8_STRING -i "$tmp"
+        fi
+    fi
+    rm -f "$tmp"
+}
+
+show_entries() {
+    printf '\0prompt\x1fclip\n'
+    printf '\0no-custom\x1ftrue\n'
+    printf '🗑 Clear clipboard history\0permanent\x1ftrue\0info\x1fwipe\n'
+
+    local entries
+    if ! entries=$(cliphist list 2>/dev/null); then
+        printf 'No clipboard history yet\0nonselectable\x1ftrue\n'
+        return 0
+    fi
+    [ -n "$entries" ] && printf '%s\n' "$entries"
+    return 0
+}
+
+case "${ROFI_RETV:-0}" in
+    0)
+        show_entries
+        ;;
+    1)
+        case "${ROFI_INFO:-}" in
+            wipe)
+                cliphist wipe
+                exit 0
+                ;;
+        esac
+        [ -z "${1:-}" ] && exit 0
+        paste_entry "$1"
+        ;;
+    3)
+        # Shift+Delete (kb-delete-entry) removes the highlighted history item.
+        if [[ "${1:-}" =~ ^[0-9]+$'\t' ]]; then
+            printf '%s\n' "$1" | cliphist delete
+        fi
+        show_entries
+        ;;
+    *)
+        exit 0
+        ;;
+esac

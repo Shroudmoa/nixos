@@ -1,8 +1,9 @@
 configuration {
-    modes:              "drun";
+    modes:              "drun,clipboard,dict";
     show-icons:         true;
     terminal:           "kitty";
     drun-match-fields:  "name";
+    normalize-match:    true;
 }
 
 @theme "storm"
@@ -14,7 +15,7 @@ configuration {
 }
 
 window {
-    width:            500px;
+    width:            620px;
     background-color: @bg0;
     border:           1px;
     border-color:     @fg2;
@@ -44,7 +45,7 @@ entry {
 }
 
 listview {
-    lines:            5;
+    lines:            7;
     spacing:          4px;
 }
 
@@ -58,6 +59,10 @@ scrollbar {
 element {
     padding:          8px 10px;
     spacing:          8px;
+}
+
+element-text {
+    ellipsize:        end;
 }
 
 element normal.urgent {
