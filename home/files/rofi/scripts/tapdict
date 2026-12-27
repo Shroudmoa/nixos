@@ -1,0 +1,296 @@
+#!/usr/bin/env python3
+"""Rofi script mode for the tapdict.com/api/v1 dictionary API.
+
+Enabled as a native rofi mode in ~/.config/rofi/config.rasi.
+Type a word and press Enter to look it up in the selected tapdict dictionary;
+dictionary list, chosen slug and lookups are cached in $XDG_CACHE_HOME/rofi.
+Override the dictionary with TAPDICT_SLUG or the in-rofi picker.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import urllib.error
+import urllib.parse
+from pathlib import Path
+
+for base in (
+    Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "rofi",
+    Path(__file__).resolve().parent.parent,
+):
+    if (base / "api_dict.py").is_file():
+        sys.path.insert(0, str(base))
+        break
+
+import api_dict as api  # noqa: E402
+
+API = "https://tapdict.com/api/v1"
+DICT_CACHE = api.cache_path("tapdict-dictionaries.json")
+SLUG_FILE = api.cache_path("tapdict-slug")
+LOOKUP_CACHE = api.cache_path("tapdict-cache.json")
+
+
+def load_store() -> dict:
+    store = api.read_json(LOOKUP_CACHE, {})
+    return store if isinstance(store, dict) else {}
+
+
+def dictionaries(force: bool = False) -> list[dict]:
+    cached = api.read_json(DICT_CACHE, None)
+    if not force and isinstance(cached, list) and cached:
+        return cached
+    try:
+        payload = api.fetch_json(f"{API}/dictionaries")
+    except Exception:
+        return cached if isinstance(cached, list) else []
+    items = payload.get("dictionaries") if isinstance(payload, dict) else None
+    if not isinstance(items, list):
+        return cached if isinstance(cached, list) else []
+    api.write_json(DICT_CACHE, items)
+    return items
+
+
+def dict_label(entry: dict) -> str:
+    slug = str(entry.get("slug") or "")
+    source = str((entry.get("source") or {}).get("name") or "")
+    target = str((entry.get("target") or {}).get("name") or "")
+    count = entry.get("entries")
+    label = f"{slug} · {source} → {target}" if source and target else slug
+    return f"{label} ({count} entries)" if isinstance(count, int) else label
+
+
+def selected_slug(dicts: list[dict]) -> str:
+    override = os.environ.get("TAPDICT_SLUG", "").strip()
+    if override:
+        return override
+    slugs = {str(d.get("slug") or "") for d in dicts}
+    try:
+        saved = SLUG_FILE.read_text(encoding="utf-8").strip()
+    except OSError:
+        saved = ""
+    if saved in slugs:
+        return saved
+    for preferred in ("german-english", "english-german"):
+        if any(d.get("slug") == preferred and d.get("online") for d in dicts):
+            return preferred
+    online = [d for d in dicts if d.get("online")]
+    if online:
+        return str(online[0].get("slug") or "")
+    return str(dicts[0].get("slug") or "") if dicts else ""
+
+
+def bucket_for(store: dict, slug: str) -> dict:
+    bucket = store.get(slug)
+    return bucket if isinstance(bucket, dict) else {}
+
+
+def do_lookup(slug: str, word: str, *, force: bool = False) -> None:
+    store = load_store()
+    bucket = bucket_for(store, slug)
+    key = word.lower()
+    if not force and key in bucket and isinstance(bucket[key], dict):
+        show_results(slug, bucket[key].get("query", word), bucket[key].get("items", []))
+        return
+
+    url = f"{API}/dictionaries/{urllib.parse.quote(slug, safe='')}/lookup?" + api.urlencode({"q": word})
+    try:
+        payload = api.fetch_json(url)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            show_search(slug, word)
+            return
+        show_error(slug, word, api.error_text(exc))
+        return
+    except Exception as exc:
+        show_error(slug, word, api.error_text(exc))
+        return
+
+    results = payload.get("results") if isinstance(payload, dict) else None
+    if not isinstance(results, list) or not results:
+        show_search(slug, word)
+        return
+    items = [r for r in results if isinstance(r, dict)]
+    bucket[key] = {"query": word, "items": items}
+    store[slug] = api.keep_recent(bucket)
+    api.write_json(LOOKUP_CACHE, store)
+    show_results(slug, word, items)
+
+
+def show_search(slug: str, word: str) -> None:
+    url = f"{API}/dictionaries/{urllib.parse.quote(slug, safe='')}/search?" + api.urlencode(
+        {"q": word, "limit": "8"}
+    )
+    try:
+        payload = api.fetch_json(url)
+    except Exception as exc:
+        show_error(slug, word, api.error_text(exc))
+        return
+    results = payload.get("results") if isinstance(payload, dict) else None
+    items = [r for r in results if isinstance(r, dict)] if isinstance(results, list) else []
+    if not items:
+        show_error(slug, word, "No entry found")
+        return
+    api.header(prompt="tapdict", data=f"{slug}\t{word}",
+               message=f"No exact entry; {len(items)} suggestions · {slug}")
+    for item in items:
+        api.row(f"🔍 {item.get('headword', '')} — {item.get('gloss', '')}",
+                info=f"suggest:{item.get('headword', '')}",
+                meta=f"{item.get('gloss', '')} {item.get('match', '')}")
+    api.row("🔍 New lookup", info="new")
+    api.row("📚 Switch dictionary", info="dicts")
+
+
+def show_home(slug: str, dicts: list[dict], message: str | None = None) -> None:
+    label = next((dict_label(d) for d in dicts if d.get("slug") == slug), slug)
+    api.header(
+        prompt="tapdict",
+        data="",
+        message=message or f"{label} · Type a word + Enter to look it up",
+    )
+    bucket = bucket_for(load_store(), slug)
+    for key in api.recent_queries(bucket):
+        entry = bucket[key]
+        query = entry.get("query", key) if isinstance(entry, dict) else key
+        api.row(f"🔍 {query}", info=f"lookup:{query}", meta=str(query))
+    api.row("📚 Switch dictionary", info="dicts")
+
+
+def show_results(slug: str, query: str, items: list[dict]) -> None:
+    api.header(
+        prompt="tapdict",
+        data=f"{slug}\t{query}",
+        message=f"{len(items)} results for '{query}' · {slug}",
+    )
+    for i, item in enumerate(items):
+        headword = str(item.get("headword") or query)
+        gloss = str(item.get("gloss") or "")
+        label = f"📖 {headword} — {gloss}" if gloss else f"📖 {headword}"
+        meta = " ".join(filter(None, [
+            str(item.get("text") or ""),
+            " ".join(str(f) for f in (item.get("forms") or [])),
+            str(item.get("url") or ""),
+        ]))
+        api.row(label, info=f"res:{i}", meta=meta)
+    api.row("🔍 New lookup", info="new")
+    api.row("📚 Switch dictionary", info="dicts")
+    api.row("← Recent lookups", info="home")
+
+
+def show_detail(slug: str, query: str, items: list[dict], index: int) -> None:
+    if index < 0 or index >= len(items):
+        show_results(slug, query, items)
+        return
+    item = items[index]
+    headword = str(item.get("headword") or query)
+    api.header(prompt=headword, data=f"{slug}\t{query}",
+               message=f"tapdict.com · {slug}")
+    api.row("📋 Copy entry", info=f"copy:{index}")
+    if item.get("url"):
+        api.row("🌐 Open on tapdict.com", info=f"url:{index}")
+    api.row("← All results", info="back")
+    api.row("🔍 New lookup", info="new")
+    text = str(item.get("text") or item.get("gloss") or "")
+    for line in text.splitlines()[:24]:
+        if line.strip():
+            api.row(line, nonselectable=True)
+    forms = item.get("forms") or []
+    if isinstance(forms, list) and forms:
+        api.row("Forms: " + ", ".join(str(f) for f in forms[:16]), nonselectable=True)
+
+
+def show_picker(dicts: list[dict], slug: str, back_data: str) -> None:
+    api.header(prompt="tapdict dicts", data=back_data or slug,
+               message=f"Current: {slug} · choose a dictionary")
+    for entry in dicts:
+        if not entry.get("online"):
+            continue
+        entry_slug = str(entry.get("slug") or "")
+        marker = "• " if entry_slug == slug else "  "
+        api.row(f"{marker}{dict_label(entry)}", info=f"slug:{entry_slug}",
+                meta=dict_label(entry))
+    api.row("← Back", info="home")
+
+
+def show_error(slug: str, query: str, err: str) -> None:
+    api.header(prompt="tapdict", data=f"{slug}\t{query}", message=err)
+    api.row(f"⚠ {err}", nonselectable=True)
+    api.row(f"🔄 Retry '{query}'", info=f"retry:{query}")
+    api.row("🔍 New lookup", info="new")
+
+
+def main() -> None:
+    dicts = dictionaries()
+    if not dicts:
+        api.header(prompt="tapdict", message="Could not load tapdict dictionary list")
+        api.row("⚠ Could not reach tapdict.com/api/v1", nonselectable=True)
+        api.row("🔄 Retry", info="dicts")
+        return
+    slug = selected_slug(dicts)
+    event = api.retv()
+
+    if event == 0:
+        show_home(slug, dicts)
+
+    elif event == 2:
+        word = api.env_input().strip()
+        if not word and len(sys.argv) > 1:
+            word = " ".join(sys.argv[1:]).strip()
+        if word:
+            do_lookup(slug, word)
+        else:
+            show_home(slug, dicts)
+
+    elif event == 1:
+        kind, _, value = api.env_info().partition(":")
+        current_slug, sep, query = api.env_data().partition("\t")
+        if not sep:
+            current_slug, query = api.env_data(), ""
+        if current_slug in {str(d.get("slug")) for d in dicts}:
+            slug = current_slug
+
+        if kind in ("lookup", "retry", "suggest") and value.strip():
+            do_lookup(slug, value.strip(), force=(kind == "retry"))
+        elif kind in ("res", "copy", "url"):
+            items = bucket_for(load_store(), slug).get(query.lower(), {}).get("items", [])
+            if not isinstance(items, list):
+                show_home(slug, dicts)
+                return
+            try:
+                index = int(value)
+                item = items[index]
+            except (ValueError, IndexError):
+                show_home(slug, dicts)
+                return
+            if kind == "res":
+                show_detail(slug, query, items, index)
+            elif kind == "copy":
+                api.copy_to_clipboard(
+                    str(item.get("text") or item.get("gloss") or item.get("headword") or "")
+                )
+            elif item.get("url"):
+                api.open_url(str(item["url"]))
+        elif kind == "back":
+            items = bucket_for(load_store(), slug).get(query.lower(), {}).get("items", [])
+            if isinstance(items, list) and items:
+                show_results(slug, query, items)
+            else:
+                show_home(slug, dicts)
+        elif kind == "dicts":
+            show_picker(dicts, slug, api.env_data())
+        elif kind == "slug":
+            try:
+                SLUG_FILE.parent.mkdir(parents=True, exist_ok=True)
+                SLUG_FILE.write_text(value, encoding="utf-8")
+            except OSError:
+                pass
+            show_home(value, dicts, message=f"Dictionary: {value}")
+        elif kind in ("new", "home"):
+            show_home(slug, dicts)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except BrokenPipeError:
+        os._exit(0)

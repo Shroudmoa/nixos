@@ -1,0 +1,220 @@
+#!/usr/bin/env python3
+"""Rofi script mode for the free dictionaryapi.dev English dictionary API.
+
+Enabled as a native rofi mode in ~/.config/rofi/config.rasi.
+Type a word and press Enter to fetch its definitions; results and recent
+lookups are cached at $XDG_CACHE_HOME/rofi/dictapi-cache.json.
+"""
+
+from __future__ import annotations
+
+import os
+import sys
+import urllib.error
+import urllib.parse
+from pathlib import Path
+
+for base in (
+    Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "rofi",
+    Path(__file__).resolve().parent.parent,
+):
+    if (base / "api_dict.py").is_file():
+        sys.path.insert(0, str(base))
+        break
+
+import api_dict as api  # noqa: E402
+
+CACHE = api.cache_path("dictapi-cache.json")
+API = "https://api.dictionaryapi.dev/api/v2/entries/en/"
+
+
+def load_store() -> dict:
+    store = api.read_json(CACHE, {})
+    return store if isinstance(store, dict) else {}
+
+
+def flatten(entries: list, query: str) -> list[dict]:
+    items: list[dict] = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            continue
+        word = str(entry.get("word") or query)
+        phonetic = ""
+        for ph in entry.get("phonetics") or []:
+            if isinstance(ph, dict) and ph.get("text"):
+                phonetic = str(ph["text"])
+                break
+        for meaning in entry.get("meanings") or []:
+            if not isinstance(meaning, dict):
+                continue
+            pos = str(meaning.get("partOfSpeech") or "")
+            for definition in meaning.get("definitions") or []:
+                if not isinstance(definition, dict):
+                    continue
+                items.append({
+                    "word": word,
+                    "phonetic": phonetic,
+                    "pos": pos,
+                    "definition": str(definition.get("definition") or "").strip(),
+                    "example": str(definition.get("example") or "").strip(),
+                    "synonyms": [str(s) for s in (
+                        definition.get("synonyms") or meaning.get("synonyms") or []
+                    )[:8]],
+                    "antonyms": [str(s) for s in (
+                        definition.get("antonyms") or meaning.get("antonyms") or []
+                    )[:8]],
+                })
+    return [item for item in items if item["definition"]]
+
+
+def lookup(store: dict, word: str, *, force: bool = False) -> tuple[list[dict] | None, str]:
+    key = word.lower()
+    if not force and key in store and isinstance(store[key], dict):
+        return store[key].get("items", []), ""
+    url = API + urllib.parse.quote(word, safe="")
+    try:
+        payload = api.fetch_json(url)
+    except urllib.error.HTTPError as exc:
+        if exc.code == 404:
+            return [], "No English entries found"
+        return None, api.error_text(exc)
+    except Exception as exc:
+        return None, api.error_text(exc)
+    if not isinstance(payload, list):
+        return None, "Unexpected API response"
+    items = flatten(payload, word)
+    if not items:
+        return [], "No definitions returned"
+    store[key] = {"query": word, "items": items}
+    api.write_json(CACHE, api.keep_recent(store))
+    return items, ""
+
+
+def show_home(store: dict, message: str | None = None) -> None:
+    api.header(
+        prompt="dictapi",
+        data="",
+        message=message or "Type a word + Enter to look it up on dictionaryapi.dev",
+    )
+    for key in api.recent_queries(store):
+        entry = store[key]
+        query = entry.get("query", key) if isinstance(entry, dict) else key
+        count = len(entry.get("items", [])) if isinstance(entry, dict) else 0
+        api.row(f"🔍 {query} ({count} defs)", info=f"lookup:{query}",
+                meta=f"{query} {count} definitions")
+
+
+def show_results(query: str, items: list[dict]) -> None:
+    api.header(
+        prompt="dictapi",
+        data=query,
+        message=f"{len(items)} definitions for '{query}' · dictionaryapi.dev",
+    )
+    for i, item in enumerate(items):
+        label = f"{i + 1}. [{item['pos']}] {item['definition']}" if item["pos"] else f"{i + 1}. {item['definition']}"
+        meta = " ".join(filter(None, [
+            item["word"], item["phonetic"], item["example"],
+            " ".join(item["synonyms"]), " ".join(item["antonyms"]),
+        ]))
+        api.row(label, info=f"res:{i}", meta=meta)
+    api.row("🔍 New lookup", info="new")
+    api.row("← Recent lookups", info="home")
+
+
+def show_detail(query: str, items: list[dict], index: int) -> None:
+    if index < 0 or index >= len(items):
+        show_results(query, items)
+        return
+    item = items[index]
+    api.header(prompt=item["word"] or query, data=query,
+               message="dictionaryapi.dev")
+    api.row("📋 Copy definition", info=f"copy:{index}")
+    api.row("← All definitions", info="back")
+    api.row("🔍 New lookup", info="new")
+    for text in (
+        f"Word: {item['word']}" + (f"  {item['phonetic']}" if item["phonetic"] else ""),
+        f"Part of speech: {item['pos']}" if item["pos"] else "",
+        f"Definition: {item['definition']}",
+        f"Example: {item['example']}" if item["example"] else "",
+        f"Synonyms: {', '.join(item['synonyms'])}" if item["synonyms"] else "",
+        f"Antonyms: {', '.join(item['antonyms'])}" if item["antonyms"] else "",
+    ):
+        if text:
+            api.row(text, nonselectable=True)
+
+
+def show_error(query: str, err: str) -> None:
+    api.header(prompt="dictapi", data=query, message=err)
+    api.row(f"⚠ {err}", nonselectable=True)
+    api.row(f"🔄 Retry '{query}'", info=f"retry:{query}")
+    api.row("🔍 New lookup", info="new")
+
+
+def do_lookup(store: dict, word: str, *, force: bool = False) -> None:
+    items, err = lookup(store, word, force=force)
+    if err:
+        show_error(word, err)
+    elif not items:
+        show_error(word, "No English entries found")
+    else:
+        show_results(store[word.lower()]["query"], items)
+
+
+def get_items(store: dict, query: str) -> list[dict] | None:
+    entry = store.get(query.lower())
+    return entry.get("items", []) if isinstance(entry, dict) else None
+
+
+def main() -> None:
+    store = load_store()
+    event = api.retv()
+
+    if event == 0:
+        show_home(store)
+
+    elif event == 2:
+        word = api.env_input().strip()
+        if not word and len(sys.argv) > 1:
+            word = " ".join(sys.argv[1:]).strip()
+        if word:
+            do_lookup(store, word)
+        else:
+            show_home(store)
+
+    elif event == 1:
+        kind, _, value = api.env_info().partition(":")
+        query = api.env_data()
+        if kind in ("lookup", "retry") and value.strip():
+            do_lookup(store, value.strip(), force=(kind == "retry"))
+        elif kind == "res":
+            items = get_items(store, query)
+            if items is not None:
+                try:
+                    show_detail(query, items, int(value))
+                except ValueError:
+                    show_results(query, items)
+            else:
+                show_home(store)
+        elif kind == "copy":
+            items = get_items(store, query)
+            if items is not None:
+                try:
+                    item = items[int(value)]
+                except (ValueError, IndexError):
+                    return
+                api.copy_to_clipboard(item["definition"])
+        elif kind == "back":
+            items = get_items(store, query)
+            if items is not None:
+                show_results(query, items)
+            else:
+                show_home(store)
+        elif kind in ("new", "home"):
+            show_home(store)
+
+
+if __name__ == "__main__":
+    try:
+        main()
+    except BrokenPipeError:
+        os._exit(0)

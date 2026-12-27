@@ -1,5 +1,5 @@
 configuration {
-    modes:              "drun,clipboard,dict";
+    modes:              "drun,clipboard,dict,dictapi,tapdict";
     show-icons:         true;
     terminal:           "kitty";
     drun-match-fields:  "name";

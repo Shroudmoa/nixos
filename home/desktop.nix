@@ -21,6 +21,7 @@
 
   # Populate cliphist on Wayland for rofi's clipboard mode. X11/oxwm sessions
   # have no Wayland clipboard to watch, so exit cleanly instead of looping.
+  # They are covered by the cliphist-x11 service below.
   systemd.user.services.cliphist = {
     Unit = {
       Description = "Clipboard history for Wayland (cliphist)";
@@ -40,6 +41,51 @@
         ${pkgs.wl-clipboard}/bin/wl-paste --type image --watch ${pkgs.cliphist}/bin/cliphist store &
         image=$!
         wait "$text" "$image"
+      ''}";
+      Restart = "on-failure";
+    };
+    Install.WantedBy = [ "graphical-session.target" ];
+  };
+
+  # Populate cliphist from the X11 CLIPBOARD selection in oxwm sessions so
+  # Mod+V actually sees copied text/images. Skip Wayland sessions (including
+  # Xwayland, where DISPLAY and WAYLAND_DISPLAY are both set) to avoid two
+  # watchers writing the same history.
+  systemd.user.services.cliphist-x11 = {
+    Unit = {
+      Description = "Clipboard history for X11 (cliphist)";
+      BindsTo = [ "graphical-session.target" ];
+      PartOf = [ "graphical-session.target" ];
+      After = [ "graphical-session.target" ];
+      Requisite = [ "graphical-session.target" ];
+    };
+    Service = {
+      Type = "simple";
+      ExecStart = "${pkgs.writeShellScript "cliphist-x11-watch" ''
+        export PATH="${pkgs.xclip}/bin:${pkgs.cliphist}/bin:${pkgs.coreutils}/bin:$PATH"
+        if [ -z "''${DISPLAY:-}" ] || [ -n "''${WAYLAND_DISPLAY:-}" ]; then
+          exit 0
+        fi
+        tmp=$(mktemp)
+        trap 'rm -f "$tmp"' EXIT
+        last=""
+        while true; do
+          targets=$(timeout 2 xclip -selection clipboard -o -t TARGETS 2>/dev/null || true)
+          choice=""
+          for target in UTF8_STRING "text/plain;charset=utf-8" STRING text/plain TEXT image/png; do
+            if printf '%s\n' "$targets" | grep -qxF "$target"; then
+              choice="$target"
+              break
+            fi
+          done
+          if [ -n "$choice" ] && timeout 10 xclip -selection clipboard -o -t "$choice" > "$tmp" 2>/dev/null && [ -s "$tmp" ]; then
+            hash=$(sha256sum "$tmp" | cut -d' ' -f1)
+            if [ "$hash" != "$last" ] && cliphist store < "$tmp"; then
+              last="$hash"
+            fi
+          fi
+          sleep 0.4
+        done
       ''}";
       Restart = "on-failure";
     };
