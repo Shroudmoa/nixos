@@ -68,8 +68,10 @@ row, and `🗑 Clear clipboard history` runs `cliphist wipe`.
   Cached at `$XDG_CACHE_HOME/rofi/dictapi-cache.json` (last 50 words).
 - **`deutschapi`** (online DE): queries the `de.wiktionary.org` MediaWiki
   extracts API (`action=query&prop=extracts&explaintext=1`) for German
-  definitions, IPA, examples, synonyms, antonyms and etymology. Same one-step
-  UX, copy actions and a link to the full Wiktionary entry. Cached at
+  definitions, IPA, examples, synonyms and antonyms, trimmed to dictapi size
+  (5 definitions, 2 short examples, 8 terms each); `📋 Copy all` has the full
+  entry including etymology. Same one-step UX and a link to the full
+  Wiktionary entry. Cached at
   `$XDG_CACHE_HOME/rofi/deutschapi-cache.json` (last 50 words).
 
 ## Key bindings

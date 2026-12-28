@@ -29,14 +29,33 @@ import api_dict as api  # noqa: E402
 CACHE = api.cache_path("deutschapi-cache.json")
 API = "https://de.wiktionary.org/w/api.php"
 ENTRY_URL = "https://de.wiktionary.org/wiki/"
-MAX_DEFS = 10
-MAX_EXAMPLES = 3
+MAX_DEFS = 5
+MAX_EXAMPLES = 2
+MAX_TERMS = 8
+MAX_LINE = 160
+# Bump when parse_extract changes so stale cached parses get refetched.
+VERSION = 2
 M = api.markup
 
 SECTIONS = {
     "Bedeutungen", "Synonyme", "Gegenwörter", "Sinnverwandte Wörter",
     "Beispiele", "Herkunft", "Aussprache", "Worttrennung",
 }
+# Every other section header Wiktionary uses inside a German entry. Without
+# this list they look like sublabels ("intransitiv:") and get merged into the
+# previous section, e.g. the huge Unterbegriffe list ending up as synonyms.
+OTHER_SECTIONS = {
+    "Abkürzungen", "Oberbegriffe", "Unterbegriffe", "Wortbildungen",
+    "Charakteristische Wortkombinationen", "Redewendungen", "Sprichwörter",
+    "Hörbeispiele", "Reime", "Nebenformen", "Alternative Schreibweisen",
+    "Weibliche Wortformen", "Männliche Wortformen", "Verkleinerungsformen",
+    "Vergrößerungsformen", "Koseformen", "Anmerkung", "Anmerkungen",
+    "Symbole", "Varianten", "Holonyme", "Meronyme", "Entlehnungen",
+    "Abgeleitete Begriffe", "Wortfamilie", "Grammatische Merkmale",
+    "Typische Fehler", "Nicht mehr gültige Schreibweisen", "Kurzformen",
+    "Gegenbegriffe", "Steigerungsformen", "Unterbegriff",
+}
+LABEL = re.compile(r"^\s*[^:]{1,60}:\s*")
 SUBLABEL = re.compile(r"^\[[\d,\s–-]+\]\s*")
 IPA = re.compile(r"IPA:\s*(\[[^\]]+\])")
 LANG_HEADER = re.compile(r"^[^:]{1,40} \([A-ZÄÖÜ][a-zäöüß]+\)$")
@@ -62,6 +81,7 @@ def parse_extract(extract: str, query: str) -> dict | None:
         body.append(line)
 
     wanted = {s + ":" for s in SECTIONS}
+    other = {s + ":" for s in OTHER_SECTIONS}
     section: str | None = None
     parts: dict[str, list[str]] = {}
     pos = ""
@@ -73,6 +93,9 @@ def parse_extract(extract: str, query: str) -> dict | None:
         if line in wanted:
             section = line[:-1]
             parts.setdefault(section, [])
+            continue
+        if line in other:
+            section = None
             continue
         if line.endswith(":") and len(line) < 60:
             # Sublabels inside a section ("intransitiv:", "mit Dativ:")
@@ -97,6 +120,7 @@ def parse_extract(extract: str, query: str) -> dict | None:
         return None
     ipa_match = IPA.search(" ".join(parts.get("Aussprache", [])))
     return {
+        "v": VERSION,
         "query": query,
         "word": word,
         "pos": pos,
@@ -113,7 +137,8 @@ def parse_extract(extract: str, query: str) -> dict | None:
 
 def lookup(store: dict, word: str, *, force: bool = False) -> tuple[dict | None, str]:
     key = word.casefold()
-    if not force and key in store and isinstance(store[key], dict):
+    cached = store.get(key)
+    if not force and isinstance(cached, dict) and cached.get("v") == VERSION:
         return store[key], ""
     params = urllib.parse.urlencode({
         "action": "query", "prop": "extracts", "explaintext": "1",
@@ -137,11 +162,25 @@ def lookup(store: dict, word: str, *, force: bool = False) -> tuple[dict | None,
     return entry, ""
 
 
-def unique_terms(terms: list[str], limit: int = 12) -> list[str]:
+def short(text: str, limit: int = MAX_LINE) -> str:
+    return text if len(text) <= limit else text[: limit - 1].rstrip() + "…"
+
+
+def pick_examples(examples: list[str]) -> list[str]:
+    """Own example sentences first; „…“ literature quotes are long and noisy."""
+    return sorted(examples, key=lambda e: (e.startswith("„"), len(e)))
+
+
+def unique_terms(terms: list[str], limit: int = MAX_TERMS) -> list[str]:
     seen: set[str] = set()
     out: list[str] = []
-    for term in terms:
+    # Wiktionary lists several terms per line, grouped by ";" with optional
+    # usage labels: "umgangssprachlich: Winde; salopp, abwertend: Kasten".
+    groups = (LABEL.sub("", g) for item in terms for g in item.split(";"))
+    for term in (t.strip() for g in groups for t in g.split(",")):
         key = term.casefold()
+        if not term:
+            continue
         if key not in seen:
             seen.add(key)
             out.append(term)
@@ -162,28 +201,31 @@ def format_result(entry: dict, *, rich: bool = True,
         lines.append(f"<i>{M(meta)}</i>" if rich else meta)
 
     for i, definition in enumerate(entry["definitions"][:cap], 1):
-        lines.append(f"{i}. {M(definition)}")
+        lines.append(f"{i}. {M(short(definition) if rich else definition)}")
 
     if len(entry["definitions"]) > cap:
         lines.append(f"… +{len(entry['definitions']) - cap} more definitions (📋 Copy all)")
 
     examples = entry.get("examples") or []
+    if rich:
+        examples = pick_examples(examples)
     for example in examples[:example_cap]:
-        lines.append(f"<i>e.g. {M(example)}</i>" if rich else f"e.g. {example}")
-    if len(examples) > example_cap:
+        lines.append(f"<i>e.g. {M(short(example))}</i>" if rich else f"e.g. {example}")
+    if len(examples) > example_cap and not rich:
         lines.append(f"… +{len(examples) - example_cap} more examples (📋 Copy all)")
 
-    synonyms = unique_terms(entry.get("synonyms") or [])
-    antonyms = unique_terms(entry.get("antonyms") or [])
+    limit = MAX_TERMS if rich else 50
+    synonyms = unique_terms(entry.get("synonyms") or [], limit)
+    antonyms = unique_terms(entry.get("antonyms") or [], limit)
     if synonyms:
         lines.append(f"Synonyms: {M(', '.join(synonyms))}" if rich
                      else "Synonyms: " + ", ".join(synonyms))
     if antonyms:
         lines.append(f"Antonyms: {M(', '.join(antonyms))}" if rich
                      else "Antonyms: " + ", ".join(antonyms))
-    if entry.get("origin"):
-        lines.append(f"Origin: {M(entry['origin'])}" if rich
-                     else "Origin: " + entry["origin"])
+    # Etymology is long and rarely what you want at a glance; Copy all has it.
+    if entry.get("origin") and not rich:
+        lines.append("Origin: " + entry["origin"])
     return "&#10;".join(lines)
 
 
