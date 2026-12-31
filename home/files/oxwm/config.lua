@@ -136,9 +136,9 @@ oxwm.key.bind({}, "XF86AudioMute", sh("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggl
 oxwm.key.bind({}, "XF86MonBrightnessUp", sh("brightnessctl set 10%+"))
 oxwm.key.bind({}, "XF86MonBrightnessDown", sh("brightnessctl -n5% set 10%-"))
 -- Same controls on Super+F-keys for keyboards without media keys
-oxwm.key.bind({ modkey }, "F1", sh("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"))
-oxwm.key.bind({ modkey }, "F2", sh("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"))
-oxwm.key.bind({ modkey }, "F3", sh("wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+"))
+oxwm.key.bind({ modkey }, "F7", sh("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"))
+oxwm.key.bind({ modkey }, "F8", sh("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"))
+oxwm.key.bind({ modkey }, "F9", sh("wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+"))
 oxwm.key.bind({ modkey }, "F5", sh("brightnessctl -n5% set 10%-"))
 oxwm.key.bind({ modkey }, "F6", sh("brightnessctl set 10%+"))
 
