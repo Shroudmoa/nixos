@@ -33,6 +33,9 @@
     pulse.enable = true;
   };
 
+  hardware.bluetooth.enable = true;
+  services.blueman.enable = true;
+
   virtualisation.libvirtd.enable = true;
   virtualisation.docker.enable = true;
   programs.virt-manager.enable = true;
