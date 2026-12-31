@@ -83,7 +83,7 @@ oxwm.key.bind({ modkey }, "T", oxwm.spawn({ "sh", "-c", "rofi -show dictapi -the
 oxwm.key.bind({ modkey }, "G", oxwm.spawn({ "sh", "-c", "rofi -show deutschapi -theme ~/.config/rofi/dict.rasi" }))
 oxwm.key.bind({ modkey, "Shift" }, "G", oxwm.spawn({ "sh", "-c", "rofi -show dict -theme ~/.config/rofi/dict.rasi" }))
 oxwm.key.bind({ modkey }, "B", oxwm.spawn({ "sh", "-c", "xdg-open https://github.com" }))
-oxwm.key.bind({ modkey }, "M", oxwm.spawn({ "wpctl", "set-mute", "53", "toggle" }))
+oxwm.key.bind({ modkey }, "M", oxwm.spawn({ "sh", "-c", "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle" }))
 
 -- Window management
 oxwm.key.bind({ modkey, "Shift" }, "Q", oxwm.client.kill())
@@ -127,11 +127,20 @@ for i = 1, 9 do
 end
 
 -- Media keys
-oxwm.key.bind({}, "XF86AudioRaiseVolume", oxwm.spawn({ "wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "0.05+" }))
-oxwm.key.bind({}, "XF86AudioLowerVolume", oxwm.spawn({ "wpctl", "set-volume", "@DEFAULT_AUDIO_SINK@", "0.05-" }))
-oxwm.key.bind({}, "XF86AudioMute", oxwm.spawn({ "wpctl", "set-mute", "@DEFAULT_AUDIO_SINK@", "toggle" }))
-oxwm.key.bind({}, "XF86MonBrightnessUp", oxwm.spawn({ "brightnessctl", "set", "+10%" }))
-oxwm.key.bind({}, "XF86MonBrightnessDown", oxwm.spawn({ "brightnessctl", "set", "10%-" }))
+-- oxwm only keeps the full command for { "sh", "-c", "..." }; any other
+-- table is truncated to its first element, so always use the sh -c form.
+local function sh(cmd) return oxwm.spawn({ "sh", "-c", cmd }) end
+oxwm.key.bind({}, "XF86AudioRaiseVolume", sh("wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+"))
+oxwm.key.bind({}, "XF86AudioLowerVolume", sh("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"))
+oxwm.key.bind({}, "XF86AudioMute", sh("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"))
+oxwm.key.bind({}, "XF86MonBrightnessUp", sh("brightnessctl set 10%+"))
+oxwm.key.bind({}, "XF86MonBrightnessDown", sh("brightnessctl -n5% set 10%-"))
+-- Same controls on Super+F-keys for keyboards without media keys
+oxwm.key.bind({ modkey }, "F1", sh("wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle"))
+oxwm.key.bind({ modkey }, "F2", sh("wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-"))
+oxwm.key.bind({ modkey }, "F3", sh("wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+"))
+oxwm.key.bind({ modkey }, "F5", sh("brightnessctl -n5% set 10%-"))
+oxwm.key.bind({ modkey }, "F6", sh("brightnessctl set 10%+"))
 
 -- Window manager
 oxwm.key.bind({ modkey, "Shift", "Alt" }, "Q", oxwm.quit())
