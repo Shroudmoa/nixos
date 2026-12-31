@@ -113,6 +113,9 @@ oxwm.key.bind({ modkey }, "L", oxwm.monitor.focus(1))
 oxwm.key.bind({ modkey, "Shift" }, "H", oxwm.monitor.tag(-1))
 oxwm.key.bind({ modkey, "Shift" }, "L", oxwm.monitor.tag(1))
 
+-- Lock screen (fast, dark i3lock)
+oxwm.key.bind({ modkey, "Control" }, "L", oxwm.spawn({ "sh", "-c", "$HOME/.config/scripts/i3lock.sh" }))
+
 -- Tags
 for i = 1, 9 do
     local key = tostring(i)
