@@ -46,6 +46,9 @@
     ui.enable = true;
   };
 
+  # Icons in rofi (GoMono Nerd Font) and the oxwm bar.
+  fonts.packages = with pkgs; [ nerd-fonts.go-mono ];
+
   environment.systemPackages = with pkgs; [
     neovim
     lazygit

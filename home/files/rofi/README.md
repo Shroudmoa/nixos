@@ -1,7 +1,8 @@
 # rofi
 
-Minimal rofi setup: app launcher, clipboard history, and three dictionary modes
-(offline DE↔EN plus online EN and DE). Managed by home-manager
+Minimal rofi setup: app launcher, clipboard history, three dictionary modes
+(offline DE↔EN plus online EN and DE), mirador notes, a calculator, and
+system menus for power, audio, Wi-Fi and Bluetooth. Managed by home-manager
 (`home/default.nix` copies `home/files/` into `~/.config/`), so edit here and
 rebuild rather than touching `~/.config/rofi`.
 
@@ -15,9 +16,15 @@ rebuild rather than touching `~/.config/rofi`.
 | `scripts/dict` | Offline DE↔EN dictionary backed by [Shroudmoa/deutsch](https://github.com/Shroudmoa/deutsch) |
 | `scripts/dictapi` | Online English dictionary via [dictionaryapi.dev](https://dictionaryapi.dev) |
 | `scripts/deutschapi` | Online German dictionary via [de.wiktionary.org](https://de.wiktionary.org) |
+| `scripts/power` | Lock, suspend, log out, reboot, shut down (last three ask to confirm) |
+| `scripts/audio` | Pick the default output / input (`wpctl`); the volume keys follow it |
+| `scripts/wifi` | Wi-Fi via `nmcli`: connect, disconnect, rescan, radio on/off |
+| `scripts/bluetooth` | Bluetooth via `bluetoothctl`: connect, disconnect, pair, scan, power |
+| `scripts/notes` | mirador notes: copy a note's body, read it, edit or create notes in `$EDITOR` |
+| `../scripts/rofi-calc.sh` | Calculator launcher for the `rofi-calc` plugin |
 
-Rofi 2.x auto-detects executables in `~/.config/rofi/scripts/`, so all four
-script modes are available to `-show`. They are deliberately left out of
+Rofi 2.x auto-detects executables in `~/.config/rofi/scripts/`, so all script
+modes are available to `-show`. They are deliberately left out of
 `modes`: rofi runs every listed mode's script before the window appears, which
 added ~0.8s to every launch. The trade-off is no `Ctrl+Tab` cycling into them.
 
@@ -29,6 +36,12 @@ rofi -show clipboard
 rofi -show dict -theme ~/.config/rofi/dict.rasi
 rofi -show dictapi -theme ~/.config/rofi/dict.rasi
 rofi -show deutschapi -theme ~/.config/rofi/dict.rasi
+rofi -show power
+rofi -show audio
+rofi -show wifi
+rofi -show bluetooth
+rofi -show notes -theme ~/.config/rofi/dict.rasi
+~/.config/scripts/rofi-calc.sh
 ```
 
 ### Navigation
@@ -74,20 +87,78 @@ row, and `🗑 Clear clipboard history` runs `cliphist wipe`.
   Wiktionary entry. Cached at
   `$XDG_CACHE_HOME/rofi/deutschapi-cache.json` (last 50 words).
 
+### System menus
+
+All four are plain bash and only run when opened, so `drun` startup is
+unaffected. The current network, connected device and default audio device
+are shown as "active" rows (accent color).
+
+- **`power`**: lockers and session commands run detached after rofi closes
+  (they need its keyboard grab). Lock is `i3lock.sh` on X11 and
+  `dms ipc call lock lock` on niri; suspend locks first.
+- **`audio`**: lists the sinks and sources from `wpctl status` with volume;
+  select one to make it the default.
+- **`wifi`**: opens instantly from NetworkManager's cached scan; `Rescan`
+  waits for a fresh one. Select the connected network to disconnect, a saved
+  or open one to connect (result shown in the message bar). New secured
+  networks close the menu and ask for the password in a separate
+  `rofi -dmenu -password` prompt, then report the result with `rofi -e`.
+- **`bluetooth`**: select a device to connect or disconnect; `new` devices
+  are paired and trusted first. `Scan` searches for 8 seconds.
+
+### Notes mode
+
+Reads mirador's `~/.local/share/mirador/notes.toml`, most recently updated
+first. Typing also matches the start of each note's body. Enter on a title
+copies the body to the clipboard and shows the whole note (first 30 lines)
+in the message box. Notes whose title looks sensitive (`pass`, `secret`,
+`token`, `key`, …) show no preview in the list, but copied text still lands in
+cliphist.
+
+`Edit` closes rofi and opens the note in `nvim` (then `vim`, then `$EDITOR`)
+in `$TERMINAL`/`alacritty`/`kitty`. The first line is the title and the body
+starts after the blank line. Saving writes it back with today's `updated`
+date; quitting without changes writes nothing. `New note` asks for a title,
+then opens the editor the same way.
+
+Saving re-reads `notes.toml` right before writing, serializes it in mirador's
+exact layout (an unchanged file round-trips byte for byte), parses the result
+and compares it with the intended notes, keeps the previous file as
+`notes.toml.rofi-bak`, then replaces it atomically. If anything fails, nothing
+is written and the edited text stays in `$XDG_RUNTIME_DIR/rofi-notes-*`. Close
+mirador (or reload it) before editing, or it may later save its older copy
+over yours.
+
+### Calculator
+
+`rofi-calc.sh` opens the `rofi-calc` plugin (libqalculate, results update
+as you type, units and currencies work). Enter copies the result without
+qalc's `approx.` prefix. rofi is built with the plugin in
+`home/desktop.nix`; it only adds a mode, so `drun` startup is unchanged
+(measured the same with and without).
+
 ## Key bindings
 
 | Combo | Action |
 | --- | --- |
 | oxwm `Mod+D` | App launcher (`drun`) |
 | oxwm `Mod+V` / niri `Mod+Alt+V` | Clipboard history |
-| oxwm `Mod+E` / niri `Mod+E` | English dictionary (`dictapi`) |
+| oxwm `Mod+T` / niri `Mod+E` | English dictionary (`dictapi`) |
 | oxwm `Mod+G` / niri `Mod+G` | German online dictionary (`deutschapi`) |
 | oxwm `Mod+Shift+G` / niri `Mod+Shift+G` | Offline DE↔EN dictionary (`dict`) |
+| `Mod+X` | Power menu |
+| `Mod+Shift+O` | Audio output / input |
+| `Mod+Shift+W` | Wi-Fi |
+| `Mod+Shift+B` | Bluetooth |
+| `Mod+Shift+N` | Notes (mirador) |
+| `Mod+Shift+C` | Calculator |
 | niri `Mod+D` | `fuzzel` |
 
 ## Needs
 
 `rofi` (2.x), `cliphist`, `wl-clipboard`, `xclip`, `kitty`, `python3`,
+`wpctl` (PipeWire), `nmcli` (NetworkManager), `bluetoothctl` (BlueZ),
+`rofi-calc`, mirador (for `notes`),
 `GoMono Nerd Font`, a checkout of `Shroudmoa/deutsch` (for `dict`), and
 network access to `api.dictionaryapi.dev` and `de.wiktionary.org` (for the
 online modes).

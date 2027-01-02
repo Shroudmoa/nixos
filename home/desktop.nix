@@ -168,7 +168,8 @@
   };
 
   home.packages = with pkgs; [
-    rofi
+    # rofi-calc only adds a mode (see scripts/rofi-calc.sh); drun startup is unchanged.
+    (rofi.override { plugins = [ rofi-calc ]; })
     fuzzel
     wlogout
     mako

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rofi script mode for Shroudmoa/deutsch (DE <-> EN dictionary).
 
-Enabled as a native rofi mode in ~/.config/rofi/config.rasi and opened with
+Auto-detected by rofi from ~/.config/rofi/scripts/ and opened with
 `-theme dict.rasi`. Looks for a checkout of https://github.com/Shroudmoa/deutsch
 in $DEUTSCH_DIR, ~/shroud/deutsch, ~/main/github/deutsch,
 ~/Desktop/project/main/deutsch or ~/deutsch, and queries its JSON data through

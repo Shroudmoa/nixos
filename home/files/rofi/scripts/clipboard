@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Rofi script mode: cliphist-backed clipboard history.
-# Enabled as a native rofi mode in ~/.config/rofi/config.rasi.
+# Opened with `rofi -show clipboard` (auto-detected from ~/.config/rofi/scripts).
 set -uo pipefail
 
 paste_entry() {

@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# Rofi script mode: lock, log out, suspend, reboot, shut down.
+# Log out / reboot / shut down ask for confirmation on a second screen.
+set -uo pipefail
+
+# Lockers and session commands need rofi's keyboard grab released, so run
+# them detached once rofi has closed.
+after_close() {
+    setsid -f bash -c "sleep 0.2; $1" >/dev/null 2>&1 </dev/null
+}
+
+lock_cmd() {
+    if [ -n "${NIRI_SOCKET:-}" ]; then
+        echo "dms ipc call lock lock"
+    else
+        echo "\$HOME/.config/scripts/i3lock.sh"
+    fi
+}
+
+logout_cmd() {
+    if [ -n "${NIRI_SOCKET:-}" ]; then
+        echo "niri msg action quit --skip-confirmation"
+    else
+        echo "loginctl terminate-session ${XDG_SESSION_ID:-self}"
+    fi
+}
+
+show_menu() {
+    printf '\0prompt\x1fpower\n'
+    printf '\0no-custom\x1ftrue\n'
+    printf '󰌾  Lock\0info\x1flock\n'
+    printf '󰤄  Suspend\0info\x1fsuspend\n'
+    printf '󰍃  Log out\0info\x1fask:logout\n'
+    printf '󰜉  Reboot\0info\x1fask:reboot\n'
+    printf '󰐥  Shut down\0info\x1fask:poweroff\n'
+}
+
+show_confirm() {
+    local label
+    case "$1" in
+        logout)   label="log out" ;;
+        poweroff) label="shut down" ;;
+        *)        label=$1 ;;
+    esac
+    printf '\0prompt\x1f%s?\n' "$label"
+    printf '\0no-custom\x1ftrue\n'
+    printf '󰄬  Yes, %s\0info\x1f%s\n' "$label" "$1"
+    printf '󰅖  Cancel\0info\x1fcancel\n'
+}
+
+case "${ROFI_RETV:-0}" in
+    0) show_menu ;;
+    1)
+        case "${ROFI_INFO:-}" in
+            lock)     after_close "$(lock_cmd)" ;;
+            suspend)  after_close "$(lock_cmd); sleep 1; systemctl suspend" ;;
+            ask:*)    show_confirm "${ROFI_INFO#ask:}" ;;
+            logout)   after_close "$(logout_cmd)" ;;
+            reboot)   after_close "systemctl reboot" ;;
+            poweroff) after_close "systemctl poweroff" ;;
+            cancel)   show_menu ;;
+        esac
+        ;;
+esac
+exit 0

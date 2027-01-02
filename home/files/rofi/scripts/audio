@@ -1,0 +1,69 @@
+#!/usr/bin/env bash
+# Rofi script mode: pick the default audio output / input (PipeWire via wpctl).
+# The volume keys follow the default sink, so this is also "which device do
+# the volume keys control".
+set -uo pipefail
+
+# Prints "kind<TAB>default<TAB>id<TAB>name<TAB>volume" for every sink/source
+# in the Audio section of `wpctl status`.
+list_nodes() {
+    wpctl status 2>/dev/null | awk '
+        /^Audio/ { audio = 1; next }
+        /^[A-Z]/ { audio = 0 }
+        !audio   { next }
+        /Sinks:/   { kind = "sink"; next }
+        /Sources:/ { kind = "source"; next }
+        /[├└]─/    { kind = ""; next }
+        kind && match($0, /[0-9]+\. /) {
+            def = (substr($0, 1, RSTART - 1) ~ /\*/) ? "*" : "-"
+            id = substr($0, RSTART, RLENGTH - 2)
+            rest = substr($0, RSTART + RLENGTH)
+            vol = "-"
+            if (match(rest, /\[vol: [0-9.]+/)) {
+                vol = int(substr(rest, RSTART + 6, RLENGTH - 6) * 100 + 0.5) "%"
+                if (rest ~ /MUTED/) vol = "muted"
+                rest = substr(rest, 1, RSTART - 1)
+            }
+            sub(/[ \t]+$/, "", rest)
+            print kind "\t" def "\t" id "\t" rest "\t" vol
+        }'
+}
+
+show_entries() {
+    printf '\0prompt\x1faudio\n'
+    printf '\0no-custom\x1ftrue\n'
+    printf '\0markup-rows\x1ftrue\n'
+
+    local kind def id name vol icon row=0 active=()
+    while IFS=$'\t' read -r kind def id name vol; do
+        if [ "$kind" = source ]; then
+            icon='󰍬'
+        elif [[ "${name,,}" =~ (headphone|headset|buds|soundcore|airpods|bluez) ]]; then
+            icon='󰋋'
+        else
+            icon='󰓃'
+        fi
+        printf '%s  %s  <span alpha="60%%">%s</span>\0info\x1f%s\n' \
+            "$icon" "$(markup_escape "$name")" "${vol#-}" "$id"
+        [ "$def" = "*" ] && active+=("$row")
+        row=$((row + 1))
+    done < <(list_nodes)
+
+    if [ "$row" -eq 0 ]; then
+        printf 'No audio devices found\0nonselectable\x1ftrue\n'
+    fi
+    [ ${#active[@]} -gt 0 ] && printf '\0active\x1f%s\n' "$(IFS=,; echo "${active[*]}")"
+    return 0
+}
+
+markup_escape() {
+    local s=${1//&/&amp;}
+    s=${s//</&lt;}
+    printf '%s' "${s//>/&gt;}"
+}
+
+case "${ROFI_RETV:-0}" in
+    0) show_entries ;;
+    1) [ -n "${ROFI_INFO:-}" ] && wpctl set-default "$ROFI_INFO" ;;
+esac
+exit 0

@@ -1,0 +1,91 @@
+#!/usr/bin/env bash
+# Rofi script mode: Bluetooth via bluetoothctl.
+# Select a device to connect / disconnect; unpaired devices are paired and
+# trusted first. "Scan" searches for new devices for a few seconds.
+set -uo pipefail
+
+SCAN_SECONDS=8
+
+markup_escape() {
+    local s=${1//&/&amp;}
+    s=${s//</&lt;}
+    printf '%s' "${s//>/&gt;}"
+}
+
+macs() {
+    bluetoothctl devices "$@" 2>/dev/null | awk '/^Device / { print $2 }'
+}
+
+show_entries() {
+    local message=${1:-}
+    printf '\0prompt\x1fbluetooth\n'
+    printf '\0no-custom\x1ftrue\n'
+    printf '\0markup-rows\x1ftrue\n'
+    [ -n "$message" ] && printf '\0message\x1f%s\n' "$(markup_escape "$message")"
+
+    if ! bluetoothctl show 2>/dev/null | grep -q 'Powered: yes'; then
+        printf '󰂲  Bluetooth is off — turn on\0info\x1fpower:on\n'
+        return 0
+    fi
+
+    local connected paired mac name state tag row=0 active=()
+    connected=$(macs Connected)
+    paired=$(macs Paired)
+    while read -r _ mac name; do
+        [ -n "$mac" ] || continue
+        tag=""
+        if grep -Fxq "$mac" <<< "$connected"; then
+            state='󰂱'; active+=("$row")
+        elif grep -Fxq "$mac" <<< "$paired"; then
+            state='󰂯'
+        else
+            state='󰂯'; tag='  <span alpha="50%">new</span>'
+        fi
+        printf '%s  %s%s\0info\x1f%s\n' "$state" "$(markup_escape "$name")" "$tag" "$mac"
+        row=$((row + 1))
+    done < <(bluetoothctl devices 2>/dev/null | grep '^Device ')
+
+    [ "$row" -eq 0 ] && printf 'No devices — try Scan\0nonselectable\x1ftrue\n'
+    printf '󰑐  Scan for devices (%ss)\0info\x1fscan\n' "$SCAN_SECONDS"
+    printf '󰂲  Turn Bluetooth off\0info\x1fpower:off\n'
+    [ ${#active[@]} -gt 0 ] && printf '\0active\x1f%s\n' "$(IFS=,; echo "${active[*]}")"
+    return 0
+}
+
+device_name() {
+    bluetoothctl info "$1" 2>/dev/null | sed -n 's/^\s*Name: //p'
+}
+
+toggle_device() {
+    local mac=$1 name out
+    name=$(device_name "$mac"); name=${name:-$mac}
+    if macs Connected | grep -Fxq "$mac"; then
+        bluetoothctl disconnect "$mac" >/dev/null 2>&1
+        show_entries "Disconnected $name"
+        return
+    fi
+    if ! macs Paired | grep -Fxq "$mac"; then
+        if ! out=$(timeout 30 bluetoothctl pair "$mac" 2>&1) || ! grep -q 'Pairing successful\|AlreadyExists' <<< "$out"; then
+            show_entries "Pairing with $name failed"
+            return
+        fi
+        bluetoothctl trust "$mac" >/dev/null 2>&1
+    fi
+    if timeout 20 bluetoothctl connect "$mac" 2>&1 | grep -q 'Connection successful'; then
+        show_entries "Connected to $name"
+    else
+        show_entries "Could not connect to $name"
+    fi
+}
+
+case "${ROFI_RETV:-0}" in
+    0) show_entries ;;
+    1)
+        case "${ROFI_INFO:-}" in
+            power:*) bluetoothctl power "${ROFI_INFO#power:}" >/dev/null 2>&1; show_entries ;;
+            scan)    bluetoothctl --timeout "$SCAN_SECONDS" scan on >/dev/null 2>&1; show_entries ;;
+            ?*)      toggle_device "$ROFI_INFO" ;;
+        esac
+        ;;
+esac
+exit 0

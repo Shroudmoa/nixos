@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rofi script mode for German entries on de.wiktionary.org.
 
-Enabled as a native rofi mode in ~/.config/rofi/config.rasi and opened with
+Auto-detected by rofi from ~/.config/rofi/scripts/ and opened with
 `-theme dict.rasi` so the full entry is readable in one step: type a word and
 press Enter. Lookups are cached at $XDG_CACHE_HOME/rofi/deutschapi-cache.json.
 """

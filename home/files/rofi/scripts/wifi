@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+# Rofi script mode: Wi-Fi via NetworkManager (nmcli).
+# Opens instantly from NetworkManager's cached scan; "Rescan" waits for a
+# fresh one. New secured networks ask for the password in a separate
+# `rofi -dmenu -password` prompt so it is never shown in clear text.
+set -uo pipefail
+
+markup_escape() {
+    local s=${1//&/&amp;}
+    s=${s//</&lt;}
+    printf '%s' "${s//>/&gt;}"
+}
+
+signal_icon() {
+    if   [ "$1" -ge 75 ]; then printf '󰤨'
+    elif [ "$1" -ge 50 ]; then printf '󰤥'
+    elif [ "$1" -ge 25 ]; then printf '󰤢'
+    else                       printf '󰤟'
+    fi
+}
+
+show_entries() {
+    local rescan=${1:-no} message=${2:-}
+    printf '\0prompt\x1fwifi\n'
+    printf '\0no-custom\x1ftrue\n'
+    printf '\0markup-rows\x1ftrue\n'
+    [ -n "$message" ] && printf '\0message\x1f%s\n' "$(markup_escape "$message")"
+
+    if [ "$(nmcli radio wifi)" != enabled ]; then
+        printf '󰤮  Wi-Fi is off — turn on\0info\x1fradio:on\n'
+        return 0
+    fi
+
+    # Terse output escapes ':' in values as '\:'; SSID is last so only the
+    # first three separators matter.
+    local line inuse signal security ssid entry current="" rows=()
+    declare -A seen=()
+    while IFS= read -r line; do
+        inuse=${line%%:*};   line=${line#*:}
+        signal=${line%%:*};  line=${line#*:}
+        security=${line%%:*}; ssid=${line#*:}
+        ssid=${ssid//\\:/:}; ssid=${ssid//\\\\/\\}
+        [ -z "$ssid" ] || [ -n "${seen[$ssid]:-}" ] && continue
+        seen[$ssid]=1
+
+        local lock=""
+        [ -n "$security" ] && [ "$security" != "--" ] && lock='  <span alpha="50%">󰌾</span>'
+        printf -v entry '%s  %s%s  <span alpha="50%%">%s%%</span>\0info\x1fnet:%s:%s' \
+            "$(signal_icon "$signal")" "$(markup_escape "$ssid")" "$lock" "$signal" \
+            "$([ -n "$lock" ] && echo secure || echo open)" "$ssid"
+        if [ "$inuse" = "*" ]; then current=$entry; else rows+=("$entry"); fi
+    done < <(nmcli -t -f IN-USE,SIGNAL,SECURITY,SSID dev wifi list --rescan "$rescan" 2>/dev/null)
+
+    # Connected network first, then the rest by signal strength.
+    if [ -n "$current" ]; then
+        printf '%s\n' "$current"
+        printf '\0active\x1f0\n'
+    fi
+    [ ${#rows[@]} -gt 0 ] && printf '%s\n' "${rows[@]}"
+    [ -z "$current" ] && [ ${#rows[@]} -eq 0 ] && printf 'No networks found\0nonselectable\x1ftrue\n'
+    printf '󰑐  Rescan\0info\x1frescan\n'
+    printf '󰤮  Turn Wi-Fi off\0info\x1fradio:off\n'
+    return 0
+}
+
+active_ssid() {
+    nmcli -t -f ACTIVE,SSID dev wifi list --rescan no 2>/dev/null \
+        | sed -n 's/^yes://p' | head -n1 | sed 's/\\:/:/g'
+}
+
+# Runs after rofi closes: password prompt, connect, result popup.
+ask_password_and_connect() {
+    setsid -f bash -c '
+        sleep 0.2
+        pw=$(rofi -dmenu -password -l 0 -p "password" -mesg "Wi-Fi: $1" </dev/null) || exit 0
+        [ -n "$pw" ] || exit 0
+        if out=$(nmcli --wait 30 dev wifi connect "$1" password "$pw" 2>&1); then
+            rofi -e "Connected to $1"
+        else
+            rofi -e "Could not connect to $1: ${out#Error: }"
+        fi
+    ' _ "$1" >/dev/null 2>&1 </dev/null
+}
+
+connect() {
+    local kind=$1 ssid=$2 out
+    if [ "$ssid" = "$(active_ssid)" ]; then
+        nmcli con down id "$ssid" >/dev/null 2>&1
+        show_entries no "Disconnected from $ssid"
+    elif [ "$kind" = open ] || nmcli -t -f NAME con show | grep -Fxq -- "$ssid"; then
+        if out=$(nmcli --wait 30 dev wifi connect "$ssid" 2>&1); then
+            show_entries no "Connected to $ssid"
+        else
+            show_entries no "Could not connect: ${out#Error: }"
+        fi
+    else
+        ask_password_and_connect "$ssid"
+    fi
+}
+
+case "${ROFI_RETV:-0}" in
+    0) show_entries ;;
+    1)
+        case "${ROFI_INFO:-}" in
+            radio:*) nmcli radio wifi "${ROFI_INFO#radio:}"; sleep 1; show_entries ;;
+            rescan)  show_entries yes ;;
+            net:*)   info=${ROFI_INFO#net:}; connect "${info%%:*}" "${info#*:}" ;;
+        esac
+        ;;
+esac
+exit 0

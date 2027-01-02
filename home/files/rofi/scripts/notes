@@ -1,0 +1,268 @@
+#!/usr/bin/env python3
+"""Rofi script mode for mirador notes (~/.local/share/mirador/notes.toml).
+
+Opened with `-theme dict.rasi` like the dictionary modes. Select a title to
+copy its body to the clipboard and read it in the message box; from there
+"Edit" opens the note in $EDITOR in a terminal and writes it back.
+
+Edits go through write_notes(): the file is re-read right before saving,
+serialized in mirador's own layout, parsed again and compared with what we
+meant to write, backed up to notes.toml.rofi-bak, then replaced atomically.
+"""
+
+from __future__ import annotations
+
+import datetime
+import json
+import os
+import re
+import shutil
+import subprocess
+import sys
+import tempfile
+import tomllib
+from pathlib import Path
+
+for base in (
+    Path(os.environ.get("XDG_CONFIG_HOME") or Path.home() / ".config") / "rofi",
+    Path(__file__).resolve().parent.parent,
+):
+    if (base / "api_dict.py").is_file():
+        sys.path.insert(0, str(base))
+        break
+
+import api_dict as api  # noqa: E402
+
+NOTES = Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local/share") / "mirador/notes.toml"
+HEADER = (
+    "# mirador notes. Safe to edit by hand or keep in version control.\n"
+    "# Fields: id, title, body, created (YYYY-MM-DD), updated.\n"
+)
+MAX_BODY_LINES = 30
+# No first-line preview in the list for notes like these (still copyable).
+SENSITIVE = re.compile(r"pass|secret|token|pin\b|key|login|credential", re.I)
+M = api.markup
+
+
+# ---- notes.toml ------------------------------------------------------------
+
+def read_notes() -> list[dict]:
+    with NOTES.open("rb") as f:
+        notes = tomllib.load(f).get("note", [])
+    return [n for n in notes if isinstance(n, dict) and "id" in n]
+
+
+def toml_str(value: str) -> str:
+    """Encode a string the way mirador does: "..." for one line, a
+    multi-line basic string normally, a literal string when it has
+    backslashes."""
+    if "\n" not in value:
+        return json.dumps(value, ensure_ascii=False)
+    if ("\\" in value and "'''" not in value and not value.endswith("'")
+            and not re.search(r"[\x00-\x08\x0b-\x1f\x7f]", value)):
+        return f"'''\n{value}'''"
+    escaped = value.replace("\\", "\\\\").replace("\t", "\\t").replace('"""', '""\\"')
+    escaped = re.sub(r"[\x00-\x08\x0b-\x1f\x7f]", lambda m: f"\\u{ord(m.group()):04x}", escaped)
+    return f'"""\n{escaped}"""'
+
+
+def serialize(notes: list[dict]) -> str:
+    out = [HEADER]
+    for note in notes:
+        out.append("\n[[note]]\n")
+        for key, value in note.items():
+            if isinstance(value, bool):
+                out.append(f"{key} = {'true' if value else 'false'}\n")
+            elif isinstance(value, int):
+                out.append(f"{key} = {value}\n")
+            else:
+                out.append(f"{key} = {toml_str(str(value))}\n")
+    return "".join(out)
+
+
+def write_notes(notes: list[dict]) -> None:
+    text = serialize(notes)
+    if tomllib.loads(text).get("note") != notes:
+        raise ValueError("round-trip check failed, notes.toml left untouched")
+    shutil.copy2(NOTES, NOTES.with_name(NOTES.name + ".rofi-bak"))
+    fd, tmp = tempfile.mkstemp(dir=NOTES.parent, prefix=".notes.", suffix=".toml")
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        f.write(text)
+    os.replace(tmp, NOTES)
+
+
+# ---- rofi screens ----------------------------------------------------------
+
+def preview(body: str) -> str:
+    for line in body.splitlines():
+        if line.strip():
+            return line.strip()[:60]
+    return ""
+
+
+def show_home(message: str | None = None) -> None:
+    api.header(prompt="notes")
+    print("\0markup-rows\x1ftrue")
+    print("\0no-custom\x1ftrue")
+    if message:
+        print(f"\0message\x1f{M(message)}")
+    try:
+        notes = read_notes()
+    except (OSError, ValueError) as exc:
+        print(f"\0message\x1f{M(f'Cannot read {NOTES}: {exc}')}")
+        notes = []
+    notes.sort(key=lambda n: str(n.get("updated") or n.get("created") or ""), reverse=True)
+    for note in notes:
+        title = str(note.get("title", ""))
+        hint = "hidden" if SENSITIVE.search(title) else preview(str(note.get("body", "")))
+        api.row(
+            f"󰎞  {M(title)}  <span alpha=\"45%\">{M(hint)}</span>",
+            info=f"note:{note['id']}",
+            meta="" if SENSITIVE.search(title) else str(note.get("body", ""))[:200],
+        )
+    api.row("󰝒  New note", info="new")
+
+
+def show_note(note: dict, status: str) -> None:
+    body = str(note.get("body", ""))
+    lines = body.splitlines()
+    if len(lines) > MAX_BODY_LINES:
+        body = "\n".join(lines[:MAX_BODY_LINES]) + f"\n… {len(lines) - MAX_BODY_LINES} more lines (Edit to see all)"
+    stamp = note.get("updated") or note.get("created") or ""
+    api.header(prompt=str(note.get("title", "note")))
+    print("\0no-custom\x1ftrue")
+    print(f"\0message\x1f<b>{M(note.get('title', ''))}</b>  <span alpha=\"50%\">{M(stamp)}</span>&#10;&#10;{M(body)}")
+    api.row(f"󰆏  {status}", info=f"copy:{note['id']}")
+    api.row(f"󰏫  Edit in {Path(editor()).name}", info=f"edit:{note['id']}")
+    api.row("←  All notes", info="home")
+
+
+def show_new() -> None:
+    api.header(prompt="title")
+    print("\0message\x1fType a title for the new note and press Enter")
+    print("\0data\x1fnew")
+
+
+def find(note_id: str) -> dict | None:
+    for note in read_notes():
+        if str(note["id"]) == note_id:
+            return note
+    return None
+
+
+# ---- editing ---------------------------------------------------------------
+
+def editor() -> str:
+    # Not $EDITOR first: the X session inherits NixOS's default EDITOR=nano,
+    # not the nvim set for the shell.
+    for name in ("nvim", "vim", os.environ.get("VISUAL"), os.environ.get("EDITOR")):
+        if name and shutil.which(name):
+            return name
+    return "vi"
+
+
+def terminal() -> list[str]:
+    for term in (os.environ.get("TERMINAL"), "alacritty", "kitty"):
+        if term and shutil.which(term):
+            return [term, "--class", "rofi-notes", "-e"]
+    return ["xterm", "-e"]
+
+
+def spawn_editor(note_id: str) -> None:
+    """Close rofi and edit in the background (the editor needs a terminal)."""
+    subprocess.Popen(
+        [sys.executable, os.path.abspath(__file__), "--edit", note_id],
+        stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+        stderr=subprocess.DEVNULL, start_new_session=True,
+    )
+
+
+def edit(note_id: str) -> None:
+    """Edit a note (or create one when note_id is "new:<title>"): first line
+    is the title, everything after the blank line is the body."""
+    new_title = note_id[4:] if note_id.startswith("new:") else None
+    note = None if new_title is not None else find(note_id)
+    if new_title is None and note is None:
+        return
+    title = new_title if new_title is not None else str(note.get("title", ""))
+    body = "" if note is None else str(note.get("body", ""))
+    original = f"{title}\n\n{body}"
+
+    workdir = Path(tempfile.mkdtemp(prefix="rofi-notes-", dir=os.environ.get("XDG_RUNTIME_DIR")))
+    path = workdir / f"{re.sub(r'[^A-Za-z0-9_-]+', '-', title).strip('-') or 'note'}.txt"
+    path.write_text(original, encoding="utf-8")
+    subprocess.run([*terminal(), editor(), str(path)], check=False)
+    edited = path.read_text(encoding="utf-8")
+
+    title_line, _, new_body = edited.partition("\n")
+    new_title = title_line.strip() or title
+    new_body = new_body.lstrip("\n")
+    # Editors add a final newline on save; keep the body's original ending.
+    new_body = new_body.rstrip("\n") + ("\n" if body.endswith("\n") else "")
+    if not edited.strip() or (note is not None and (new_title, new_body) == (title, body)):
+        shutil.rmtree(workdir, ignore_errors=True)
+        return
+    today = datetime.date.today().isoformat()
+
+    try:
+        notes = read_notes()  # fresh copy: mirador may have saved meanwhile
+        if note is None:
+            notes.append({
+                "id": max((n["id"] for n in notes), default=0) + 1,
+                "title": new_title,
+                "body": new_body,
+                "created": today,
+                "updated": today,
+            })
+        else:
+            target = next((n for n in notes if str(n["id"]) == note_id), None)
+            if target is None:
+                raise ValueError(f"note {note_id} disappeared from notes.toml")
+            target["title"] = new_title
+            target["body"] = new_body
+            target["updated"] = today
+        write_notes(notes)
+    except (OSError, ValueError) as exc:
+        # Keep the edited text so nothing typed is lost.
+        subprocess.run(["rofi", "-e", f"Note not saved: {exc}\nYour text is still in {path}"], check=False)
+        return
+    shutil.rmtree(workdir, ignore_errors=True)
+
+
+# ---- main ------------------------------------------------------------------
+
+def main() -> None:
+    if len(sys.argv) == 3 and sys.argv[1] == "--edit":
+        edit(sys.argv[2])
+        return
+
+    rv = api.retv()
+    if rv == 2 and api.env_data() == "new":
+        title = api.env_input().strip()
+        if title:
+            spawn_editor(f"new:{title}")
+        else:
+            show_new()
+        return
+    if rv != 1:
+        show_home()
+        return
+
+    kind, _, value = api.env_info().partition(":")
+    if kind == "new":
+        show_new()
+    elif kind in ("note", "copy"):
+        note = find(value)
+        if note is None:
+            show_home("That note no longer exists")
+            return
+        api.copy_to_clipboard(str(note.get("body", "")))
+        show_note(note, "Copied to clipboard — copy again")
+    elif kind == "edit":
+        spawn_editor(value)
+    else:
+        show_home()
+
+
+if __name__ == "__main__":
+    main()

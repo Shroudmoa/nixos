@@ -83,6 +83,12 @@ oxwm.key.bind({ modkey }, "T", oxwm.spawn({ "sh", "-c", "rofi -show dictapi -the
 oxwm.key.bind({ modkey }, "G", oxwm.spawn({ "sh", "-c", "rofi -show deutschapi -theme ~/.config/rofi/dict.rasi" }))
 oxwm.key.bind({ modkey, "Shift" }, "G", oxwm.spawn({ "sh", "-c", "rofi -show dict -theme ~/.config/rofi/dict.rasi" }))
 oxwm.key.bind({ modkey }, "B", oxwm.spawn({ "sh", "-c", "xdg-open https://github.com" }))
+oxwm.key.bind({ modkey }, "X", oxwm.spawn({ "sh", "-c", "rofi -show power" }))
+oxwm.key.bind({ modkey, "Shift" }, "O", oxwm.spawn({ "sh", "-c", "rofi -show audio" }))
+oxwm.key.bind({ modkey, "Shift" }, "W", oxwm.spawn({ "sh", "-c", "rofi -show wifi" }))
+oxwm.key.bind({ modkey, "Shift" }, "B", oxwm.spawn({ "sh", "-c", "rofi -show bluetooth" }))
+oxwm.key.bind({ modkey, "Shift" }, "C", oxwm.spawn({ "sh", "-c", "$HOME/.config/scripts/rofi-calc.sh" }))
+oxwm.key.bind({ modkey, "Shift" }, "N", oxwm.spawn({ "sh", "-c", "rofi -show notes -theme ~/.config/rofi/dict.rasi" }))
 oxwm.key.bind({ modkey }, "M", oxwm.spawn({ "sh", "-c", "wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle" }))
 
 -- Window management

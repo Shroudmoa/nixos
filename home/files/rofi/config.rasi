@@ -72,12 +72,30 @@ element {
     spacing:          8px;
 }
 
+// `*` above sets text-color on every widget, so the row text must inherit it
+// explicitly or the per-state colors below never reach the label.
+element-text {
+    text-color:       inherit;
+}
+
 element normal.urgent {
     text-color:       @urgent;
 }
 
 element selected {
     background-color: @fg1;
+    text-color:       @bg0;
+}
+
+// "active" rows mark the current wifi network, connected bluetooth device
+// and default audio device in the script modes.
+element normal.active,
+element alternate.active {
+    text-color:       @accent;
+}
+
+element selected.active {
+    background-color: @accent;
     text-color:       @bg0;
 }
 
