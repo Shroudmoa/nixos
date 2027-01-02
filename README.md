@@ -1,9 +1,27 @@
-# NixOS configurations
+# bloated and slow nixos config (dont use!! + viruses as desert baked in btw)
+
+check the pkgs first and delete the ones that u dont want + eather change the username (moa) to ur username in the dotfiles or just make a moa user + password to check the setup out and then change  "moa" to ur username. 
+
+## Usage
+
+```sh
+cd ~
+git clone https://github.com/Shroudmoa/nixos myNixOS
+sudo nixos-rebuild switch --flake ~/myNixOS#myMachine
+```
+
+Also checkout
+
+![nixava](https://img.shields.io/badge/GitHub-nixava-181717?style=for-the-badge&logo=github)
+
+https://github.com/Shroudmoa/nixava
+
+-------------------------------------------------------------------------------------------
 
 A small flake with three hosts — `pc`, `lap`, `ser` — built from standard NixOS
 modules. Each host is just two files: `configuration.nix` (settings) and
-`hardware-configuration.nix` (plain `nixos-generate-config` output). No
-flake-parts, no import-tree, no custom module framework.
+`hardware-configuration.nix` (plain `nixos-generate-config` output). 
+
 
 Users are `admin`, `vm`, `moa` on every host. Dotfiles live in one tree
 (`home/files/`) and are shared by all users through `home/default.nix`; desktop
@@ -37,7 +55,6 @@ home/
 | `.#lap` | `nixoslaptop` | desktop | Lid suspend, Bluetooth tweaks, no Ollama/Firefox |
 | `.#ser` | `ser` | headless | DHCP, SSH only, firewall allows port 22, no GUI |
 
-Old targets `#myMachine`, `#laptop`, `#server` remain as aliases.
 
 ## Users and SSH
 
@@ -46,6 +63,8 @@ Old targets `#myMachine`, `#laptop`, `#server` remain as aliases.
 SSH keys from the Shroudmoa GitHub account; `ser` disables SSH password auth.
 Replace `sshKeys` in `hosts/common.nix` with your own public key before
 installing on a real machine. No private keys or secrets are in this repo.
+
+---------------------------------------------------------------------------------------
 
 ## Install from the NixOS minimal ISO (UEFI)
 
